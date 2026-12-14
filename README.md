@@ -156,6 +156,10 @@ If the scene ever gets messed up, use **Gem Kingdom → Rebuild Game Scene** to 
 - [ ] The "Kingdom" meta-layer: spend stars to build and decorate your kingdom
 - [ ] Mobile builds (Android / iOS)
 
+## 🎓 Learning Roadmap
+
+This project is also how I'm learning game development. [**LEARNING.md**](LEARNING.md) tracks my progress on the [roadmap.sh Game Developer roadmap](https://roadmap.sh/game-developer), linking each topic to the place in Gem Kingdom where it's used or could be practised, and includes a learning log.
+
 ## 📝 Practice Exercises
 
 These are learning exercises, roughly from easiest to hardest:
