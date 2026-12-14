@@ -1,0 +1,220 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GemKingdom
+{
+    /// <summary>
+    /// Draws all of the game's graphics with code, so the prototype needs no art files.
+    ///
+    /// Each gem has its own colour AND its own shape (square, circle, diamond, star,
+    /// hexagon), which also helps colour-blind players.
+    ///
+    /// The shapes are drawn with "signed distance functions" (SDFs): for every pixel we
+    /// calculate how far it is from the edge of the shape (negative = inside). That makes
+    /// smooth, anti-aliased edges and outlines easy.
+    ///
+    /// LATER: when you have real artwork, replace GetGemSprite() so it returns your sprites.
+    /// </summary>
+    public static class GemSpriteFactory
+    {
+        const int GemTextureSize = 128;
+
+        static readonly Dictionary<GemType, Sprite> gemSprites = new Dictionary<GemType, Sprite>();
+        static Sprite roundedSquare;
+
+        /// <summary>Returns (and caches) the sprite for a gem type.</summary>
+        public static Sprite GetGemSprite(GemType type)
+        {
+            if (gemSprites.TryGetValue(type, out Sprite sprite) && sprite != null)
+                return sprite;
+
+            sprite = CreateGemSprite(type);
+            gemSprites[type] = sprite;
+            return sprite;
+        }
+
+        /// <summary>
+        /// A white rounded square that supports 9-slicing, so it can be stretched to any
+        /// size without distorting its corners. Used for board cells and UI panels.
+        /// </summary>
+        public static Sprite RoundedSquare
+        {
+            get
+            {
+                if (roundedSquare == null)
+                    roundedSquare = CreateRoundedSquare(64, 16);
+                return roundedSquare;
+            }
+        }
+
+        /// <summary>A soft vertical gradient used for the background.</summary>
+        public static Sprite CreateVerticalGradient(Color bottom, Color top)
+        {
+            const int height = 64;
+            var texture = new Texture2D(1, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < height; y++)
+                texture.SetPixel(0, y, Color.Lerp(bottom, top, y / (height - 1f)));
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(0.5f, 0.5f), height);
+        }
+
+        // ------------------------------------------------------------------ gems
+
+        static Sprite CreateGemSprite(GemType type)
+        {
+            int size = GemTextureSize;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color baseColor = GemTypes.GetColor(type);
+            Color light = Color.Lerp(baseColor, Color.white, 0.35f);
+            Color dark = Color.Lerp(baseColor, Color.black, 0.40f);
+            Color outline = Color.Lerp(baseColor, Color.black, 0.60f);
+
+            float pixelSize = 2f / size; // the texture covers -1..1 in "shape space"
+            var pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // Position of this pixel in shape space (-1..1 on both axes).
+                    var p = new Vector2((x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f);
+                    float distance = ShapeDistance(type, p);
+
+                    // Anti-aliased edge: fully opaque inside, fades over one pixel at the edge.
+                    float alpha = Mathf.Clamp01(0.5f - distance / pixelSize);
+                    if (alpha <= 0f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    // Base shading: lighter at the top, darker at the bottom.
+                    Color c = Color.Lerp(dark, light, Mathf.Clamp01(p.y * 0.5f + 0.5f));
+
+                    // A subtle "cut facet" so it looks more like a gem.
+                    if (p.x + p.y < 0f)
+                        c = Color.Lerp(c, dark, 0.15f);
+
+                    // Dark outline near the edge.
+                    float rim = Mathf.InverseLerp(-0.12f, -0.04f, distance);
+                    c = Color.Lerp(c, outline, rim);
+
+                    // Shiny highlight at the top-left.
+                    Vector2 g = p - new Vector2(-0.22f, 0.32f);
+                    g.x /= 0.32f;
+                    g.y /= 0.18f;
+                    float gloss = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - g.magnitude));
+                    c = Color.Lerp(c, Color.white, gloss * 0.75f * (1f - rim));
+
+                    c.a = alpha;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        /// <summary>Distance from point p to the edge of this gem's shape (negative = inside).</summary>
+        static float ShapeDistance(GemType type, Vector2 p)
+        {
+            switch (type)
+            {
+                case GemType.Ruby: // rounded square
+                    return RoundedBoxDistance(p, new Vector2(0.72f, 0.72f), 0.22f);
+
+                case GemType.Sapphire: // circle
+                    return p.magnitude - 0.82f;
+
+                case GemType.Emerald: // diamond = a rounded square rotated 45 degrees
+                {
+                    const float inv = 0.70710678f;
+                    var rotated = new Vector2((p.x + p.y) * inv, (p.y - p.x) * inv);
+                    return RoundedBoxDistance(rotated, new Vector2(0.6f, 0.6f), 0.12f);
+                }
+
+                case GemType.Topaz: // five-pointed star (nudged down so it looks centred)
+                    return StarDistance(p + new Vector2(0f, 0.08f), 0.88f, 0.55f) - 0.06f;
+
+                case GemType.Amethyst: // hexagon
+                    return HexagonDistance(p, 0.70f) - 0.08f;
+
+                default:
+                    return p.magnitude - 0.8f;
+            }
+        }
+
+        // The distance functions below are standard 2D SDF formulas
+        // (see Inigo Quilez's "2D distance functions" article).
+
+        static float RoundedBoxDistance(Vector2 p, Vector2 halfSize, float radius)
+        {
+            var q = new Vector2(Mathf.Abs(p.x) - halfSize.x + radius, Mathf.Abs(p.y) - halfSize.y + radius);
+            return Vector2.Max(q, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+        }
+
+        static float HexagonDistance(Vector2 p, float radius)
+        {
+            var k = new Vector3(-0.866025404f, 0.5f, 0.577350269f);
+            var kxy = new Vector2(k.x, k.y);
+            p = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y));
+            p -= 2f * Mathf.Min(Vector2.Dot(kxy, p), 0f) * kxy;
+            p -= new Vector2(Mathf.Clamp(p.x, -k.z * radius, k.z * radius), radius);
+            return p.magnitude * Mathf.Sign(p.y);
+        }
+
+        static float StarDistance(Vector2 p, float radius, float innerRatio)
+        {
+            var k1 = new Vector2(0.809016994375f, -0.587785252292f);
+            var k2 = new Vector2(-k1.x, k1.y);
+            p.x = Mathf.Abs(p.x);
+            p -= 2f * Mathf.Max(Vector2.Dot(k1, p), 0f) * k1;
+            p -= 2f * Mathf.Max(Vector2.Dot(k2, p), 0f) * k2;
+            p.x = Mathf.Abs(p.x);
+            p.y -= radius;
+            Vector2 ba = innerRatio * new Vector2(-k1.y, k1.x) - new Vector2(0f, 1f);
+            float h = Mathf.Clamp(Vector2.Dot(p, ba) / Vector2.Dot(ba, ba), 0f, radius);
+            return (p - ba * h).magnitude * Mathf.Sign(p.y * ba.x - p.x * ba.y);
+        }
+
+        // ------------------------------------------------------------------ rounded square
+
+        static Sprite CreateRoundedSquare(int size, int cornerRadius)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            float half = size / 2f;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2(x + 0.5f - half, y + 0.5f - half);
+                    float distance = RoundedBoxDistance(p, new Vector2(half, half), cornerRadius);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - distance));
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+
+            // The border tells Unity which part is "corner" so 9-slicing keeps corners round.
+            var border = new Vector4(cornerRadius, cornerRadius, cornerRadius, cornerRadius);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                size, 0, SpriteMeshType.FullRect, border);
+        }
+    }
+}
