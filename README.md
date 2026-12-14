@@ -147,14 +147,20 @@ If the scene ever gets messed up, use **Gem Kingdom → Rebuild Game Scene** to 
 
 ## 🗺️ Roadmap
 
-- [x] **v0.1**: playable prototype (board, matching, cascades, goals, 3 levels, win/lose)
-- [ ] Bonus points for matches of 4+
-- [ ] Sound effects and music
-- [ ] Gem prefabs with real sprite art
-- [ ] Boosters: a match of 4 spawns a rocket that clears a row, a match of 5 spawns a colour bomb
-- [ ] More levels and obstacles (ice, stone and locked tiles)
-- [ ] The "Kingdom" meta-layer: spend stars to build and decorate your kingdom
-- [ ] Mobile builds (Android / iOS)
+The full plan, with tasks, design goals and what each milestone teaches, is in [**ROADMAP.md**](ROADMAP.md).
+
+| Milestone | Version | Focus | Status |
+|---|:---:|---|:---:|
+| 0. Playable Prototype | v0.1 | Board, matching, cascades, goals, 3 levels | ✅ |
+| 1. Gem Juice | v0.2 | Gravity, bounce, shatter effects, combos, sound | ⬜ |
+| 2. Goal Fly-in & Board Polish | v0.3 | Gems fly to goals, score popups, board mask | ⬜ |
+| 3. Boosters | v0.4 | Rockets, bombs, rainbow gems, booster combos | ⬜ |
+| 4. Levels, Stars & Obstacles | v0.5 | 20 levels, 3-star ratings, ice/stone/chains, saving | ⬜ |
+| 5. Play Anywhere | v0.6 | WebGL + Android builds | ⬜ |
+| 6. Shiny Gems | v0.7 | Real art, gem shader, 2D lighting, title screen | ⬜ |
+| 7. Kingdom Map | v0.8 | Scrolling level map with themed areas | ⬜ |
+| 8. Build Your Kingdom | v0.9 | Spend stars to restore your castle, daily rewards | ⬜ |
+| 9. Level Bot & Smart Difficulty | v1.0 | AI playtesting, fair difficulty tuning | ⬜ |
 
 ## 🎓 Learning Roadmap
 

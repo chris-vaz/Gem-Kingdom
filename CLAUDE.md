@@ -2,11 +2,19 @@
 
 A personal side project: a Unity 6 (6000.7.0f1) match-3 game built to **learn game development**. The owner is new to game dev, so explain the concepts behind changes, not just the code.
 
+## Development plan: ROADMAP.md
+
+Work follows the milestones in [ROADMAP.md](ROADMAP.md), **one task at a time**, using its "How we work" loop. The goal is a polished, genuinely engaging match-3 game, so check each feature against the design pillars.
+
+- Work on the current milestone (the first one that isn't done) unless the owner picks something else.
+- When a task is finished, tick its checkbox. When a whole milestone is done, mark it ✅ in ROADMAP.md and in the README's roadmap table, add a CHANGELOG entry, and suggest tagging the version.
+- **Personal development requirements:** when the owner shares goals or requirements in chat, add them to the table in ROADMAP.md, linked to a milestone where one fits, and take them into account from then on.
+
 ## Learning roadmap: keep LEARNING.md up to date
 
 The owner is following the roadmap.sh Game Developer roadmap, tracked in [LEARNING.md](LEARNING.md). With every feature or change:
 
-1. **Connect it to the roadmap.** Before building, say which roadmap topics the feature teaches (e.g. "this booster uses Intersection + State Machine"). Prefer the "Suggested order" milestones when the owner asks what to build next.
+1. **Connect it to the roadmap.** Before building, say which roadmap topics the feature teaches (e.g. "this booster uses Intersection + State Machine"). The milestone order lives in ROADMAP.md.
 2. **Update statuses honestly.**
    - Code Claude writes → at most 📖 (in the code, study it).
    - 🛠️ only when the owner wrote or changed it themselves.

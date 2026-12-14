@@ -213,16 +213,19 @@ The roadmap stops at this branch, but it fits the "Kingdom" part of the game: le
 
 ## 🧭 Suggested order
 
-Each milestone is a real Gem Kingdom feature that teaches several roadmap topics at once:
+Topics are learned by building the milestones in [ROADMAP.md](ROADMAP.md). Each milestone lists the topics it teaches:
 
-1. **Gem juice:** real gravity with a bounce, and spinning shards on pop → Force, Restitution, Angular Velocity, Quaternion
-2. **Goal fly-in:** matched gems arc into the goal counter → Bezier curves
-3. **Board mask:** new gems slide in from the board's top edge → Clipping, stencil
-4. **Boosters:** rockets and bombs from 4- and 5-matches → Intersection, Bounding Volume, State Machine
-5. **Shiny gems:** a gem shader with 2D lights and normal maps → Shader, HLSL, Diffuse, Specular, Bump
-6. **Play anywhere:** WebGL and Android builds → Graphics APIs
-7. **Kingdom map:** a scrolling level map with a smooth path → Spline, Catmull-Rom, Parallax, Friction
-8. **Level bot:** an AI that plays levels to tune difficulty → MCTS, Decision Trees, Reinforcement Learning
+| Milestone | Main topics |
+|---|---|
+| 1. Gem Juice | Force, Acceleration, Restitution, Angular Velocity, Quaternion, Euler Angle |
+| 2. Goal Fly-in & Board Polish | Bezier, Curve, Clipping, Stencil |
+| 3. Boosters | Intersection, Bounding Volume, State Machine |
+| 4. Levels, Stars & Obstacles | Unity ScriptableObjects, Spatial Partitioning |
+| 5. Play Anywhere | WebGL, OpenGL ES / Vulkan, Graphics Pipeline |
+| 6. Shiny Gems | Shader, HLSL, Diffuse, Specular, Bump, Light Source |
+| 7. Kingdom Map | Spline, Catmull-Rom, Parallax, Friction |
+| 8. Build Your Kingdom | Joints, Computer Animation, Server Side |
+| 9. Level Bot & Smart Difficulty | MCTS, Decision Tree, Fuzzy Logic, Markov System, Reinforcement Learning |
 
 ---
 
