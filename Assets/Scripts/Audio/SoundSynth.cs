@@ -97,6 +97,15 @@ namespace GemKingdom
             return ToClip("Lose", buffer);
         }
 
+        /// <summary>A short, soft "pop" for pressing UI buttons.</summary>
+        public static AudioClip Click()
+        {
+            float[] buffer = NewBuffer(0.07f);
+            AddTone(buffer, 0f, 0.06f, 900f, 520f, Wave.Sine, 0.35f, sharpness: 3f);
+            AddTone(buffer, 0f, 0.008f, 0f, 0f, Wave.Noise, 0.06f);
+            return ToClip("Click", buffer);
+        }
+
         /// <summary>A soft "whoosh" (filtered noise) when the board reshuffles.</summary>
         public static AudioClip Shuffle()
         {

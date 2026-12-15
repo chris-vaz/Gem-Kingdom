@@ -100,14 +100,20 @@ namespace GemKingdom
         /// <summary>Clears everything and fills the board with a fresh, playable layout.</summary>
         public void BuildBoard()
         {
+            ClearBoard();
+            StartCoroutine(FillBoardRoutine());
+        }
+
+        /// <summary>Stops whatever the board was doing and removes every gem (e.g. going back to the menu).</summary>
+        public void ClearBoard()
+        {
             StopAllCoroutines();
             ClearHint();
+            isBusy = false;
 
             foreach (Transform child in gemContainer)
                 Destroy(child.gameObject);
             grid = new Gem[width, height];
-
-            StartCoroutine(FillBoardRoutine());
         }
 
         IEnumerator FillBoardRoutine()
@@ -195,11 +201,23 @@ namespace GemKingdom
 
             var frame = new GameObject("Frame", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
             frame.transform.SetParent(background, false);
-            frame.sprite = GemSpriteFactory.RoundedSquare;
             frame.drawMode = SpriteDrawMode.Sliced;
-            frame.size = BoardWorldSize + Vector2.one * 0.4f;
-            frame.color = frameColor;
             frame.sortingOrder = -5;
+
+            // The gold-rimmed frame from the UI art (Assets/Resources/UI/board_frame.png).
+            // If it's missing, fall back to a plain tinted rounded square.
+            Sprite frameSprite = Resources.Load<Sprite>("UI/board_frame");
+            if (frameSprite != null)
+            {
+                frame.sprite = frameSprite;
+                frame.size = BoardWorldSize + Vector2.one * 0.56f;
+            }
+            else
+            {
+                frame.sprite = GemSpriteFactory.RoundedSquare;
+                frame.size = BoardWorldSize + Vector2.one * 0.4f;
+                frame.color = frameColor;
+            }
 
             for (int x = 0; x < width; x++)
             {

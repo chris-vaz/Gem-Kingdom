@@ -128,7 +128,7 @@ Every feature should strengthen at least one of these:
 - [ ] Normal maps, so gems catch the URP 2D lights
 - [ ] Point lights glowing under boosters
 - [ ] Particle polish: sparkles, glow trails, a confetti win screen
-- [ ] Title screen with the logo and a "Play" button
+- [x] Title screen with the logo and a "Play" button (done early, in the v0.2.1 design upgrade)
 
 🎓 **Roadmap topics:** Shader, HLSL, Texture, Diffuse, Specular, Bump, Light Source, Point light, Tone Reproduction
 
@@ -203,4 +203,4 @@ Every feature should strengthen at least one of these:
 4. **Test** it in Play mode and on the phone aspect ratio.
 5. **Track:** tick the task here, update [LEARNING.md](LEARNING.md), and add a learning log entry.
 6. **Commit** and push.
-7. **Finish a milestone:** write its notes in [docs/milestones/](docs/milestones/) (what changed, why, concepts, exercises), add a [CHANGELOG.md](CHANGELOG.md) entry, tag the release (e.g. `v0.2`), and capture new screenshots.
+7. **Finish a milestone:** write its notes in [docs/milestones/](docs/milestones/) (what changed, why, concepts, exercises), update the beginner's guide [docs/GUIDE.md](docs/GUIDE.md) so it still matches the game, add a [CHANGELOG.md](CHANGELOG.md) entry, tag the release (e.g. `v0.2`), and capture new screenshots.

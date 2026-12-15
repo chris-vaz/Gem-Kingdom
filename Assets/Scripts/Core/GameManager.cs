@@ -6,6 +6,7 @@ namespace GemKingdom
 {
     public enum GameState
     {
+        Menu,      // on the title screen (listed first, so it's the default value)
         Playing,
         Won,
         Lost
@@ -30,7 +31,7 @@ namespace GemKingdom
         /// <summary>Raised whenever anything the UI shows has changed.</summary>
         public event Action Changed;
 
-        /// <summary>Raised when a level starts (Playing), is won (Won) or is lost (Lost).</summary>
+        /// <summary>Raised when the title screen opens (Menu), a level starts (Playing), is won (Won) or is lost (Lost).</summary>
         public event Action<GameState> StateChanged;
 
         public GameState State { get; private set; }
@@ -52,7 +53,20 @@ namespace GemKingdom
 
         void Start()
         {
-            StartLevel(0);
+            // The game opens on the title screen; the PLAY button calls Play().
+            ShowMenu();
+        }
+
+        /// <summary>Start (or continue) the current level. Called by the title screen's PLAY button.</summary>
+        public void Play() => StartLevel(CurrentLevelIndex);
+
+        /// <summary>Go back to the title screen and clear the board.</summary>
+        public void ShowMenu()
+        {
+            State = GameState.Menu;
+            board.ClearBoard();
+            Changed?.Invoke();
+            StateChanged?.Invoke(State);
         }
 
         public void StartLevel(int index)

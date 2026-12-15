@@ -9,17 +9,20 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 ![Unity](https://img.shields.io/badge/Unity-6000.7.0f1-black?logo=unity)
 ![C#](https://img.shields.io/badge/C%23-.NET-512BD4?logo=csharp&logoColor=white)
 ![Render Pipeline](https://img.shields.io/badge/URP-2D-blue)
-![Status](https://img.shields.io/badge/status-prototype%20v0.2-orange)
+![Status](https://img.shields.io/badge/status-prototype%20v0.2.1-orange)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
-<img src="Screenshots/pc-start.png" alt="Gem Kingdom gameplay on PC" width="720">
+<img src="Screenshots/pc-title.png" alt="Gem Kingdom title screen" width="720">
 
 </div>
 
 ---
 
-## ✨ Features (v0.2)
+## ✨ Features (v0.2.1)
 
+- **Title screen** with the logo, spinning light rays, drifting gems and a bouncy **Play** button
+- **Polished UI skin**: framed panels, a ribbon, glossy buttons that squash and wobble when you press them, and a pop-in end-of-level window
+- **Sound on/off button** that is remembered the next time you play
 - **8×8 board** with 5 gem types: Ruby, Sapphire, Emerald, Topaz and Amethyst
 - **Swap & match**: click two neighbouring gems or drag one onto another
 - **Cascades**: falling gems can set off chain reactions, and each chain step multiplies the score
@@ -30,15 +33,15 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 - **Juicy game feel**: real gravity with bouncy landings, gems that shatter into spinning shards, screen shake on combos, and "Good!" / "Great!" / "Amazing!" / "Spectacular!" callouts
 - **Bonus points** for lines of 4 and 5
 - **Sound effects** generated in code: chimes rise in pitch with every cascade step
-- **No art or audio files needed yet**: every gem sprite and every sound is made in code
+- **Almost everything is made in code**: every gem sprite and every sound is generated at runtime; only the UI skin and logo are images
 
 ## 📸 Screenshots
 
-| Combos & shattering gems | Level complete |
+| Playing on PC | Combos & shattering gems |
 |:---:|:---:|
-| <img src="Screenshots/pc-combo.png" width="400"> | <img src="Screenshots/pc-level-complete.png" width="400"> |
-| **PC** | **Phone** |
-| <img src="Screenshots/pc-start.png" width="400"> | <img src="Screenshots/phone-playing.png" width="200"> |
+| <img src="Screenshots/pc-start.png" width="400"> | <img src="Screenshots/pc-combo.png" width="400"> |
+| **Level complete** | **Phone: title & playing** |
+| <img src="Screenshots/pc-level-complete.png" width="400"> | <img src="Screenshots/phone-title.png" width="180"> <img src="Screenshots/phone-playing.png" width="180"> |
 
 ---
 
@@ -70,7 +73,10 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 | Swap gems | Click a gem, then click a neighbour, **or** drag a gem towards a neighbour |
 | Invalid swap | Gems bounce back and no move is used |
 | Hint | Wait 5 seconds and two gems will wobble |
-| Restart level | **Restart** button |
+| Start playing | **Play** on the title screen |
+| Back to the title screen | **Home** button (bottom bar) |
+| Sound on / off | **Speaker** button (bottom bar or title screen) |
+| Restart level | **Restart** button (bottom bar) |
 
 ---
 
@@ -78,16 +84,20 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 
 ```
 Branding/                       logo (logo.png 2000×1200 transparent, logo.svg editable source)
+docs/GUIDE.md                   📘 beginner's guide: how the whole game works, concept by concept
 docs/milestones/                what changed in each milestone and why (beginner-friendly notes)
 Screenshots/                    images used in this README
 Assets/
 ├── Scenes/Game.unity           the only scene: camera, Global Light 2D, GameManager, Board, GameUI
 ├── Settings/                   URP settings (UniversalRP.asset + Renderer2D.asset)
 ├── Resources/Fonts/            Lilita One, the logo font used by the UI
+├── Resources/UI/               UI skin: 9-sliced panels and buttons, ribbon, icons, logo, sparkles
 ├── Editor/GemKingdomSetup.cs   editor helper (menu "Gem Kingdom"), not part of the game build
 └── Scripts/
     ├── Core/
-    │   ├── GameManager.cs      the referee: level, moves, score, goals, win/lose
+    │   ├── GameManager.cs      the referee: menu, level, moves, score, goals, win/lose
+    │   ├── GameSettings.cs     player settings saved between sessions (sound on/off)
+    │   ├── GameInfo.cs         the version number shown on the title screen
     │   └── CameraFitter.cs     fits the board on any screen size and draws the background
     ├── Board/
     │   ├── BoardManager.cs     the board: build, swap, clear, gravity, refill, shuffle, hints
@@ -107,7 +117,13 @@ Assets/
     ├── Input/InputHandler.cs   mouse/touch → "swap these two cells"
     ├── Levels/LevelConfig.cs   level data: moves and goals ("collect 20 Ruby")
     └── UI/
-        ├── GameUI.cs           top bar, restart button, win/lose popup
+        ├── TitleScreen.cs      the landing page: logo, rays, drifting gems, Play button
+        ├── GameUI.cs           HUD (moves, goals, score), bottom buttons, win/lose window
+        ├── UiKit.cs            the UI "toolbox": colours, font, panels, labels, buttons
+        ├── UiSpring.cs         springy scale animation (Hooke's law)
+        ├── ButtonJuice.cs      squash on press, wobble on release, click sound
+        ├── UiPopIn.cs          pop-in animation for windows
+        ├── Easing.cs           easing curves (smoothstep, ease-out-back...)
         └── ComboCallout.cs     the bouncy "Great!" words
 ```
 
@@ -116,13 +132,15 @@ Assets/
 ### How the scripts talk to each other
 
 ```
+ TitleScreen ──"Play"──▶ GameManager.Play()
+
  InputHandler ──"swap A and B"──▶ BoardManager ──uses──▶ MatchFinder (pure logic)
                                      │        │
                                      │        └─ events (SwapStarted, MatchesCleared...) ──▶ SoundManager,
                                      │                                                       CameraShake, GameUI
                                      │ UseMove / CollectGem / AddScore / OnBoardSettled
                                      ▼
-                                 GameManager ──"Changed" / "StateChanged" events──▶ GameUI, SoundManager
+                                 GameManager ──"Changed" / "StateChanged" events──▶ GameUI, TitleScreen, SoundManager
 ```
 
 Each script has one job, so when something breaks you know which file to look in.
@@ -157,7 +175,7 @@ Select an object in the **Hierarchy** and edit it in the **Inspector**:
 | **GameManager** | `Levels` (add levels, change moves and goals), `Bonus Points Per Move Left` |
 | **Board** | Board width/height, gem size, cell colours, animation speeds, hint delay, gravity and bounciness, points per gem and 4/5-line bonuses |
 | **Main Camera** | Padding around the board, background colours, screen shake intensity (0 = off) |
-| **SoundManager** | Volume, mute |
+| **SoundManager** | Volume (mute with the in-game speaker button) |
 
 > ⚠️ Changes made **while in Play mode are lost** when you stop. Edit when not playing.
 
@@ -181,6 +199,10 @@ The full plan, with tasks, design goals and what each milestone teaches, is in [
 | 7. Kingdom Map | v0.8 | Scrolling level map with themed areas | ⬜ |
 | 8. Build Your Kingdom | v0.9 | Spend stars to restore your castle, daily rewards | ⬜ |
 | 9. Level Bot & Smart Difficulty | v1.0 | AI playtesting, fair difficulty tuning | ⬜ |
+
+## 📘 New to Game Development?
+
+Read [**docs/GUIDE.md**](docs/GUIDE.md). It explains how Gem Kingdom works from the ground up: Unity basics, the game loop, how gems fall and bounce, how sounds are made from maths, how the UI is built, and every script, in plain language.
 
 ## 🎓 Learning Roadmap
 

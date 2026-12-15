@@ -25,11 +25,11 @@ This file tracks my progress on the [roadmap.sh Game Developer roadmap](https://
 | Game Physics | 11 | 6 | 0 | 0 |
 | Collision Detection | 19 | 3 | 0 | 0 |
 | Game Engine & Languages | 9 | 2 | 0 | 0 |
-| Computer Graphics | 35 | 7 | 0 | 0 |
+| Computer Graphics | 35 | 8 | 0 | 0 |
 | Graphics API | 9 | 1 | 0 | 0 |
 | Game AI | 16 | 2 | 0 | 0 |
 | Advanced Rendering | 9 | 0 | 0 | 0 |
-| **Total** | **125** | **34** | **0** | **0** |
+| **Total** | **125** | **35** | **0** | **0** |
 
 ---
 
@@ -65,7 +65,7 @@ Everything in this repo is client-side: the game runs entirely on the player's d
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Curve | 📖 | Easing curves: smoothstep for swaps (`Gem.UpdateSlide`), ease-out-back overshoot for callouts (`ComboCallout.EaseOutBack`) |
+| Curve | 📖 | Easing curves, collected in `Easing.cs`: smoothstep for swaps (`Gem.UpdateSlide`), ease-out-back overshoot for callouts and pop-ups (`Easing.EaseOutBack`, used by `ComboCallout` and `UiPopIn`), ease-out-cubic for fades |
 | Hermite | 📖 | The swap animation's smoothstep `t*t*(3-2t)` **is** a cubic Hermite curve |
 | Bezier | ⬜ | **Practise:** matched gems fly to the goal counter along a Bezier arc |
 | Spline | ⬜ | **Practise:** a path linking level nodes on a kingdom map |
@@ -79,7 +79,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 |---|:---:|---|
 | Linear Velocity | 📖 | Falling gems have a real speed (`Gem.fallSpeed`), and shards fly with a velocity vector (`GemShard.velocity`) |
 | Acceleration | 📖 | Gravity speeds falling gems up every frame: `fallSpeed += gravity * dt` (`Gem.UpdateFall`) |
-| Force | 📖 | Gravity and air drag act on gems and shards (`Gem.UpdateFall`, `GemShard.Update`) |
+| Force | 📖 | Gravity and air drag act on gems and shards (`Gem.UpdateFall`, `GemShard.Update`). Buttons and HUD panels wobble on a spring: Hooke's law `force = stiffness × stretch` plus damping (`UiSpring.Update`) |
 | Restitution | 📖 | Gems bounce when they land: `bounceSpeed = impactSpeed * bounciness` (`Gem.UpdateFall`). **Practise:** M1 exercise 3 (bouncy shards) |
 | Friction | ⬜ | **Practise:** a swipeable level map that slides and slows down |
 | Angular Velocity | 📖 | Shards spin at a random degrees-per-second that slows with drag (`GemShard.Update`) |
@@ -126,8 +126,8 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Rasterization | 📖 | `GemSpriteFactory` rasterizes shapes into pixels itself |
 | Sampling | 📖 | Its anti-aliased edges: alpha fades over one pixel at the shape's edge |
 | Color | 📖 | Gem shading = `Color.Lerp` between dark, base, light and gloss |
-| Texture | 📖 | Gems and the background are `Texture2D` objects created in code |
-| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`) |
+| Texture | 📖 | Gems and the background are `Texture2D` objects created in code. UI panels and buttons are PNG sprites with **9-slice** borders, so corners stay sharp at any size (`Assets/Resources/UI`, `UiKit.AddImage`) |
+| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`). Title screen: logo intro, bob and breathe, spinning light rays, twinkling sparkles (`TitleScreen.Update`) |
 | Visual Perception | 📖 | Every gem has a different shape **and** colour (colour-blind friendly) |
 | Shader | ⬜ | **Practise:** move the SDF gem drawing into a Shader Graph / HLSL shader |
 | Graphics Pipeline | ⬜ | Learn how URP's 2D Renderer draws a frame (Frame Debugger window) |
@@ -135,7 +135,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Mapping | ⬜ | Umbrella for the texture-mapping rows below |
 | Diffuse, Specular | ⬜ | **Practise:** URP 2D lights on gems (there's already a Global Light 2D) |
 | Bump | ⬜ | **Practise:** normal maps on gem sprites so they catch the light |
-| Parallax | ⬜ | **Practise:** parallax scrolling layers on the kingdom background |
+| Parallax | 📖 | Title screen: small gems drift slower and fainter than big ones, so they look further away (`TitleScreen.Build`, the `depth` value). **Practise:** parallax scrolling layers on the kingdom map background |
 | Horizon, Reflection | 🧪 | 3D topics |
 | Rendering Equation | 🧪 | Theory: read about it alongside PBR |
 | Ray Tracing | 🧪 | Write a tiny CPU ray tracer ("Ray Tracing in One Weekend") |
@@ -177,7 +177,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| State Machine | 📖 | `GameManager.GameState` (Playing / Won / Lost) is a simple finite-state machine. **Practise:** turn the board's swap → resolve → refill flow into explicit states |
+| State Machine | 📖 | `GameManager.GameState` (Menu / Playing / Won / Lost) is a simple finite-state machine; the title screen shows itself only in `Menu`. **Practise:** turn the board's swap → resolve → refill flow into explicit states |
 | Decision Tree | ⬜ | **Practise:** a smarter hint: prefer moves that help the level goals |
 | Behavior Tree | 🧪 | Fits enemies or NPCs better; maybe kingdom villagers later |
 | Fuzzy Logic | ⬜ | **Practise:** a "fairness" helper that quietly adjusts gem spawns when a player is stuck |
@@ -235,5 +235,6 @@ Newest first. Add a line whenever you learn something.
 
 | Date | What I learned / built | Roadmap topics |
 |---|---|---|
+| 2026-12-15 | **Design upgrade (v0.2.1).** Title screen with the logo, a 9-sliced UI skin, springy buttons, pop-in end screen, sound toggle that is remembered ([guide](docs/GUIDE.md)) | Parallax, Force (springs), Curve, Texture, Computer Animation, State Machine |
 | 2026-12-15 | **Milestone 1: Gem Juice.** Real gravity and bounce, shattering shards, screen shake, combo callouts, generated sounds, 4/5-line bonus ([notes](docs/milestones/M1-gem-juice.md)) | Force, Acceleration, Linear Velocity, Restitution, Dynamics, Angular Velocity, Quaternion, Euler Angle, Orientation, Computer Animation, Curve |
 | 2026-12-14 | Set up the Gem Kingdom v0.1 prototype and started this tracker | Unity, C#, Client Side |

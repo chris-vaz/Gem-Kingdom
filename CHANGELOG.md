@@ -2,6 +2,24 @@
 
 All notable changes to Gem Kingdom are listed here.
 
+## [0.2.1] - 2026-12-15: Design Upgrade
+
+A new look built from the project's own assets (the logo, the Lilita One font and the gem sprites). The game rules are unchanged.
+
+### Added
+- Title screen: the logo with an intro bounce, spinning light rays, drifting gems, twinkling sparkles, a pulsing **Play** button, the current level and the version number
+- UI skin (`Assets/Resources/UI`): 9-sliced panels, ribbon, board frame, green/purple/gold buttons, round icon buttons and icons
+- Springy buttons that squash when pressed and wobble when released, with a click sound (`UiSpring`, `ButtonJuice`)
+- The end-of-level window pops in with an overshoot (`UiPopIn`)
+- Home and sound buttons in the bottom bar; the sound setting is remembered between sessions (`GameSettings`)
+- HUD panels punch when the numbers change; the moves counter turns red at 5 moves or fewer; goals show a tick when complete
+- `docs/GUIDE.md`: a beginner's guide to how the whole game works
+
+### Changed
+- The game opens on the title screen (`GameState.Menu`) instead of starting Level 1 straight away
+- The end window has two buttons: Next Level / Replay after a win, Try Again / Home after a loss
+- `SoundManager` no longer has its own mute checkbox; it follows the sound button
+
 ## [0.2.0] - 2026-12-15: Gem Juice
 
 Milestone 1: the same rules, but every action now feels better. See [docs/milestones/M1-gem-juice.md](docs/milestones/M1-gem-juice.md).

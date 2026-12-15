@@ -7,46 +7,64 @@ using UnityEngine.UI;
 namespace GemKingdom
 {
     /// <summary>
-    /// Builds and updates the on-screen UI:
-    ///   - top bar: moves left, level goals, score
-    ///   - bottom: restart button
-    ///   - popup when the level is won or lost
+    /// Builds and updates everything on screen while playing:
+    ///   - top bar (HUD): moves left, the level's goals under a ribbon, and the score
+    ///   - bottom bar: home, sound and restart buttons
     ///   - combo callouts ("Great!") when the board reports a big moment
+    ///   - the popup when a level is won or lost
+    ///   - the title screen (see TitleScreen.cs), drawn on top of everything
     ///
-    /// The UI is created from code so the project works without any prefabs. Once you're
-    /// comfortable with Unity's UI tools, a great exercise is to rebuild this as a prefab
-    /// in the editor and just keep the Refresh() logic here.
+    /// The UI is built from code using UiKit, so the project works without any prefabs.
+    /// Once you're comfortable with Unity's UI tools, a great exercise is to rebuild one
+    /// part of this as a prefab in the editor and compare the two approaches.
     /// </summary>
     public class GameUI : MonoBehaviour
     {
         // The canvas is designed for a 1080x1920 (portrait phone) screen and scales from there.
         static readonly Vector2 ReferenceResolution = new Vector2(1080, 1920);
-        const float HudHeight = 300f;
-
-        static readonly Color PanelColor = new Color(0.10f, 0.07f, 0.22f, 0.85f);
-        static readonly Color Gold = new Color(1f, 0.84f, 0.35f);
-        static readonly Color ButtonGreen = new Color(0.25f, 0.72f, 0.35f);
-        static readonly Color ButtonPurple = new Color(0.45f, 0.30f, 0.75f);
+        const float HudWidth = 1040f;
+        const float HudPanelHeight = 240f;
 
         [SerializeField] GameManager gameManager;
         [SerializeField] BoardManager board;
 
-        Font font;
         RectTransform canvasRoot;
+
+        // HUD
         Text movesText;
+        UiSpring movesSpring;
         Text scoreText;
+        UiSpring scoreSpring;
         Text levelText;
         RectTransform objectivesRow;
-        readonly List<(GemObjective objective, Text label)> objectiveLabels = new List<(GemObjective, Text)>();
+        readonly List<GoalView> goalViews = new List<GoalView>();
         LevelConfig builtObjectivesFor;
+        float displayedScore;
+        int lastMoves = -1;
 
+        // Bottom bar
+        Image soundIcon;
+
+        // Popup
         GameObject endPopup;
         Text endTitle;
         Text endBody;
         Button endPrimaryButton;
         Text endPrimaryLabel;
         Button endSecondaryButton;
+        Text endSecondaryLabel;
+
         ComboCallout comboCallout;
+
+        /// <summary>The UI pieces for one level goal ("collect 20 rubies").</summary>
+        class GoalView
+        {
+            public GemObjective Objective;
+            public Text Count;
+            public Image Check;
+            public UiSpring Spring;
+            public int LastRemaining = -1;
+        }
 
         void Awake()
         {
@@ -55,19 +73,12 @@ namespace GemKingdom
             if (board == null)
                 board = FindAnyObjectByType<BoardManager>();
 
-            // The logo's font (Lilita One). Anything inside a folder called "Resources" can be
-            // loaded by name like this. If it's missing, fall back to Unity's built-in font.
-            font = Resources.Load<Font>("Fonts/LilitaOne-Regular");
-            if (font == null)
-                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null)
-                font = Font.CreateDynamicFontFromOSFont("Arial", 32);
-
             BuildCanvas();
             BuildHud();
-            BuildRestartButton();
-            comboCallout = ComboCallout.Create(canvasRoot, font); // under the popup, so it never covers it
+            BuildBottomBar();
+            comboCallout = ComboCallout.Create(canvasRoot, UiKit.Font);
             BuildEndPopup();
+            TitleScreen.Create(canvasRoot, gameManager); // created last = drawn on top
             EnsureEventSystem();
         }
 
@@ -77,6 +88,7 @@ namespace GemKingdom
                 gameManager.Changed += Refresh;
             if (board != null)
                 board.MatchesCleared += OnMatchesCleared;
+            GameSettings.Changed += RefreshSoundIcon;
         }
 
         void OnDisable()
@@ -85,6 +97,7 @@ namespace GemKingdom
                 gameManager.Changed -= Refresh;
             if (board != null)
                 board.MatchesCleared -= OnMatchesCleared;
+            GameSettings.Changed -= RefreshSoundIcon;
         }
 
         void OnMatchesCleared(MatchClearInfo info)
@@ -96,22 +109,54 @@ namespace GemKingdom
 
         void Refresh()
         {
-            movesText.text = gameManager.MovesLeft.ToString();
-            movesText.color = gameManager.MovesLeft <= 5 ? new Color(1f, 0.45f, 0.45f) : Color.white;
-            scoreText.text = gameManager.Score.ToString("N0");
+            // Moves: "punch" the number when it goes down, and turn it red when running low.
+            int moves = gameManager.MovesLeft;
+            if (lastMoves >= 0 && moves < lastMoves)
+                movesSpring.Kick(5f);
+            lastMoves = moves;
+            movesText.text = moves.ToString();
+            movesText.color = moves <= 5 ? UiKit.Danger : UiKit.Cream;
+
             levelText.text = gameManager.CurrentLevel.levelName;
 
             if (builtObjectivesFor != gameManager.CurrentLevel)
                 BuildObjectives(gameManager.CurrentLevel);
 
-            foreach (var (objective, label) in objectiveLabels)
+            foreach (GoalView goal in goalViews)
             {
-                int remaining = gameManager.GetRemaining(objective);
-                label.text = remaining > 0 ? remaining.ToString() : "Done!";
-                label.color = remaining > 0 ? Color.white : new Color(0.5f, 1f, 0.55f);
+                int remaining = gameManager.GetRemaining(goal.Objective);
+                if (goal.LastRemaining >= 0 && remaining < goal.LastRemaining)
+                    goal.Spring.Kick(remaining == 0 ? 9f : 4f); // a bigger punch when the goal is done
+                goal.LastRemaining = remaining;
+
+                goal.Count.text = remaining.ToString();
+                goal.Count.enabled = remaining > 0;
+                goal.Check.enabled = remaining == 0;
             }
 
+            // A new level starts the score at 0 straight away instead of counting down.
+            if (gameManager.Score < displayedScore)
+                displayedScore = gameManager.Score;
+
             RefreshEndPopup();
+        }
+
+        void Update()
+        {
+            // The score "rolls up" towards the real score instead of jumping. Each frame it closes
+            // a fraction of the gap; using Exp(-speed * dt) makes that fraction depend on time,
+            // not on frame rate, so it rolls at the same speed at 30 FPS or 144 FPS.
+            int target = gameManager.Score;
+            if (displayedScore < target)
+            {
+                int before = Mathf.RoundToInt(displayedScore);
+                displayedScore = Mathf.Lerp(displayedScore, target, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
+                if (target - displayedScore < 1f)
+                    displayedScore = target;
+                if (Mathf.RoundToInt(displayedScore) != before && Time.frameCount % 4 == 0)
+                    scoreSpring.Kick(1.5f);
+            }
+            scoreText.text = Mathf.RoundToInt(displayedScore).ToString("N0");
         }
 
         void RefreshEndPopup()
@@ -119,23 +164,17 @@ namespace GemKingdom
             switch (gameManager.State)
             {
                 case GameState.Won:
-                    endPopup.SetActive(true);
-                    endTitle.text = "Level Complete!";
-                    endTitle.color = Gold;
-                    endBody.text = $"Score: {gameManager.Score:N0}\n(includes {gameManager.MoveBonus:N0} bonus for moves left)";
-                    endPrimaryLabel.text = gameManager.HasNextLevel ? "Next Level" : "Play Again from Level 1";
-                    SetButtonAction(endPrimaryButton, gameManager.NextLevel);
-                    endSecondaryButton.gameObject.SetActive(true);
+                    ShowPopup("Level Complete!",
+                        $"Score: {gameManager.Score:N0}\n<size=38>includes {gameManager.MoveBonus:N0} bonus for moves left</size>",
+                        gameManager.HasNextLevel ? "Next Level" : "Play Again", gameManager.NextLevel,
+                        "Replay", gameManager.RestartLevel);
                     break;
 
                 case GameState.Lost:
-                    endPopup.SetActive(true);
-                    endTitle.text = "Out of Moves";
-                    endTitle.color = new Color(1f, 0.55f, 0.55f);
-                    endBody.text = $"So close! Score: {gameManager.Score:N0}";
-                    endPrimaryLabel.text = "Try Again";
-                    SetButtonAction(endPrimaryButton, gameManager.RestartLevel);
-                    endSecondaryButton.gameObject.SetActive(false);
+                    ShowPopup("Out of Moves",
+                        $"So close!\nScore: {gameManager.Score:N0}",
+                        "Try Again", gameManager.RestartLevel,
+                        "Home", gameManager.ShowMenu);
                     break;
 
                 default:
@@ -144,10 +183,29 @@ namespace GemKingdom
             }
         }
 
+        void ShowPopup(string title, string body, string primary, UnityAction primaryAction, string secondary, UnityAction secondaryAction)
+        {
+            if (endPopup.activeSelf)
+                return; // already showing (Refresh runs often); don't restart its entrance animation
+
+            endTitle.text = title;
+            endBody.text = body;
+            endPrimaryLabel.text = primary;
+            endSecondaryLabel.text = secondary;
+            SetButtonAction(endPrimaryButton, primaryAction);
+            SetButtonAction(endSecondaryButton, secondaryAction);
+            endPopup.SetActive(true); // UiPopIn plays the entrance animation in its OnEnable
+        }
+
         static void SetButtonAction(Button button, UnityAction action)
         {
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(action);
+        }
+
+        void RefreshSoundIcon()
+        {
+            soundIcon.sprite = UiKit.Sprite(GameSettings.SoundOn ? "icon_sound_on" : "icon_sound_off");
         }
 
         // ---------------------------------------------------------------- building
@@ -170,89 +228,111 @@ namespace GemKingdom
 
         void BuildHud()
         {
-            RectTransform hud = CreateRect("HUD", canvasRoot, new Vector2(0, 1), new Vector2(1, 1));
+            // A fixed-width bar centred at the top: on wide screens it stays above the board
+            // instead of stretching across the whole window.
+            RectTransform hud = UiKit.Box("HUD", canvasRoot, new Vector2(0.5f, 1f), new Vector2(HudWidth, HudPanelHeight));
             hud.pivot = new Vector2(0.5f, 1f);
-            hud.offsetMin = new Vector2(20, -HudHeight - 20);
-            hud.offsetMax = new Vector2(-20, -20);
+            hud.anchoredPosition = new Vector2(0f, -60f);
 
             // Moves (left)
-            Image movesPanel = CreatePanel("MovesPanel", hud, new Vector2(0f, 0f), new Vector2(0.24f, 1f), PanelColor);
-            CreateText("Label", movesPanel.transform, new Vector2(0, 0.66f), new Vector2(1, 0.95f), "MOVES", 40, Gold);
-            movesText = CreateText("Value", movesPanel.transform, new Vector2(0, 0.05f), new Vector2(1, 0.68f), "0", 110, Color.white);
+            Image movesPanel = UiKit.Panel("MovesPanel", hud, new Vector2(0f, 0f), new Vector2(0.235f, 1f));
+            UiKit.Label("Label", movesPanel.transform, new Vector2(0f, 0.66f), new Vector2(1f, 0.92f), "MOVES", 40, UiKit.Gold);
+            movesText = UiKit.Label("Value", movesPanel.transform, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.7f), "0", 100, UiKit.Cream);
+            movesSpring = movesText.gameObject.AddComponent<UiSpring>();
 
-            // Level name + goals (centre)
-            Image goalsPanel = CreatePanel("GoalsPanel", hud, new Vector2(0.26f, 0f), new Vector2(0.74f, 1f), PanelColor);
-            levelText = CreateText("Level", goalsPanel.transform, new Vector2(0, 0.74f), new Vector2(1, 0.96f), "Level 1", 44, Gold);
-            objectivesRow = CreateRect("Objectives", goalsPanel.transform, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.74f));
+            // Goals (centre), with the level name on a ribbon across its top edge.
+            Image goalsPanel = UiKit.Panel("GoalsPanel", hud, new Vector2(0.255f, 0f), new Vector2(0.745f, 1f));
+            objectivesRow = UiKit.Rect("Objectives", goalsPanel.transform, new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.72f));
             var layout = objectivesRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.spacing = 24;
+            layout.spacing = 28;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
 
+            RectTransform ribbon = UiKit.Box("Ribbon", goalsPanel.transform, new Vector2(0.5f, 1f), new Vector2(440f, 132f), new Vector2(0f, -8f));
+            UiKit.AddImage(ribbon, UiKit.Sprite("ribbon"), sliced: true);
+            levelText = UiKit.Label("Level", ribbon, new Vector2(0.18f, 0.2f), new Vector2(0.82f, 0.86f), "Level 1", 50, UiKit.Cream);
+
             // Score (right)
-            Image scorePanel = CreatePanel("ScorePanel", hud, new Vector2(0.76f, 0f), new Vector2(1f, 1f), PanelColor);
-            CreateText("Label", scorePanel.transform, new Vector2(0, 0.66f), new Vector2(1, 0.95f), "SCORE", 40, Gold);
-            scoreText = CreateText("Value", scorePanel.transform, new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.68f), "0", 80, Color.white);
+            Image scorePanel = UiKit.Panel("ScorePanel", hud, new Vector2(0.765f, 0f), new Vector2(1f, 1f));
+            UiKit.Label("Label", scorePanel.transform, new Vector2(0f, 0.66f), new Vector2(1f, 0.92f), "SCORE", 40, UiKit.Gold);
+            scoreText = UiKit.Label("Value", scorePanel.transform, new Vector2(0.07f, 0.1f), new Vector2(0.93f, 0.66f), "0", 72, UiKit.Cream);
+            scoreSpring = scoreText.gameObject.AddComponent<UiSpring>();
         }
 
         void BuildObjectives(LevelConfig level)
         {
             foreach (Transform child in objectivesRow)
                 Destroy(child.gameObject);
-            objectiveLabels.Clear();
+            goalViews.Clear();
 
             foreach (GemObjective objective in level.objectives)
             {
-                RectTransform entry = CreateRect($"Goal {objective.gemType}", objectivesRow, Vector2.zero, Vector2.one);
+                RectTransform entry = UiKit.Rect($"Goal {objective.gemType}", objectivesRow, Vector2.zero, Vector2.one);
                 var element = entry.gameObject.AddComponent<LayoutElement>();
-                element.preferredWidth = 130;
-                element.preferredHeight = 190;
+                element.preferredWidth = 120;
+                element.preferredHeight = 150;
 
-                RectTransform iconRect = CreateRect("Icon", entry, new Vector2(0.05f, 0.36f), new Vector2(0.95f, 1f));
-                var icon = iconRect.gameObject.AddComponent<Image>();
-                icon.sprite = GemSpriteFactory.GetGemSprite(objective.gemType);
-                icon.preserveAspect = true;
-                icon.raycastTarget = false;
+                // The icon and number live inside a "bouncer" that punches when the count changes.
+                RectTransform bouncer = UiKit.Rect("Bouncer", entry, Vector2.zero, Vector2.one);
+                var spring = bouncer.gameObject.AddComponent<UiSpring>();
 
-                Text label = CreateText("Count", entry, new Vector2(0f, 0f), new Vector2(1f, 0.38f), objective.amount.ToString(), 54, Color.white);
-                objectiveLabels.Add((objective, label));
+                RectTransform iconRect = UiKit.Rect("Icon", bouncer, new Vector2(0.1f, 0.34f), new Vector2(0.9f, 1f));
+                UiKit.AddImage(iconRect, GemSpriteFactory.GetGemSprite(objective.gemType)).preserveAspect = true;
+
+                Text count = UiKit.Label("Count", bouncer, new Vector2(0f, -0.04f), new Vector2(1f, 0.4f), objective.amount.ToString(), 52, UiKit.Cream);
+
+                RectTransform checkRect = UiKit.Box("Check", bouncer, new Vector2(0.5f, 0.17f), new Vector2(76f, 76f));
+                Image check = UiKit.AddImage(checkRect, UiKit.Sprite("icon_check"));
+                check.enabled = false;
+
+                goalViews.Add(new GoalView { Objective = objective, Count = count, Check = check, Spring = spring });
             }
 
             builtObjectivesFor = level;
         }
 
-        void BuildRestartButton()
+        void BuildBottomBar()
         {
-            Button button = CreateButton("RestartButton", canvasRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Restart", ButtonPurple,
-                () => gameManager.RestartLevel());
-            var rect = (RectTransform)button.transform;
-            rect.pivot = new Vector2(0.5f, 0f);
-            rect.sizeDelta = new Vector2(300, 90);
-            rect.anchoredPosition = new Vector2(0, 25);
+            const float size = 128f;
+            const float y = 92f;
+            var anchor = new Vector2(0.5f, 0f);
+            UiKit.IconButton("HomeButton", canvasRoot, anchor, size, "icon_home", () => gameManager.ShowMenu(), out _, new Vector2(-170f, y));
+            UiKit.IconButton("SoundButton", canvasRoot, anchor, size, "icon_sound_on", () => GameSettings.SoundOn = !GameSettings.SoundOn,
+                out soundIcon, new Vector2(0f, y));
+            UiKit.IconButton("RestartButton", canvasRoot, anchor, size, "icon_restart", () => gameManager.RestartLevel(), out _, new Vector2(170f, y));
+            RefreshSoundIcon();
         }
 
         void BuildEndPopup()
         {
-            // A dark full-screen overlay (it also blocks clicks to things behind it).
-            endPopup = CreatePanel("EndPopup", canvasRoot, Vector2.zero, Vector2.one, new Color(0, 0, 0, 0.65f)).gameObject;
-            var overlay = endPopup.GetComponent<Image>();
-            overlay.sprite = null;
-            overlay.type = Image.Type.Simple;
+            // A dark full-screen overlay. It also blocks taps to things behind it.
+            endPopup = UiKit.Rect("EndPopup", canvasRoot, Vector2.zero, Vector2.one).gameObject;
+            Image overlay = UiKit.AddImage((RectTransform)endPopup.transform, null, tint: new Color(0.05f, 0.02f, 0.1f, 0.7f));
+            overlay.raycastTarget = true;
 
-            Image box = CreatePanel("Box", endPopup.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(0.18f, 0.12f, 0.36f, 0.97f));
-            ((RectTransform)box.transform).sizeDelta = new Vector2(800, 700);
+            // The box pops in with a bounce every time the popup is shown (see UiPopIn).
+            RectTransform box = UiKit.Box("Box", endPopup.transform, new Vector2(0.5f, 0.5f), new Vector2(840f, 760f));
+            box.gameObject.AddComponent<CanvasGroup>();
+            box.gameObject.AddComponent<UiPopIn>().Configure(duration: 0.4f, delay: 0.05f, startScale: 0.5f);
+            UiKit.AddImage(UiKit.Rect("Panel", box, Vector2.zero, Vector2.one), UiKit.Sprite("panel"), sliced: true);
 
-            endTitle = CreateText("Title", box.transform, new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.95f), "", 80, Gold);
-            endBody = CreateText("Body", box.transform, new Vector2(0.05f, 0.47f), new Vector2(0.95f, 0.74f), "", 44, Color.white);
+            RectTransform ribbon = UiKit.Box("Ribbon", box, new Vector2(0.5f, 1f), new Vector2(820f, 190f), new Vector2(0f, -10f));
+            UiKit.AddImage(ribbon, UiKit.Sprite("ribbon"), sliced: true);
+            endTitle = UiKit.Label("Title", ribbon, new Vector2(0.15f, 0.22f), new Vector2(0.85f, 0.86f), "", 74, UiKit.Cream);
 
-            endPrimaryButton = CreateButton("PrimaryButton", box.transform, new Vector2(0.12f, 0.26f), new Vector2(0.88f, 0.42f), "", ButtonGreen, null);
+            endBody = UiKit.Label("Body", box, new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.78f), "", 60, UiKit.Cream);
+            endBody.supportRichText = true;
+
+            endPrimaryButton = UiKit.TextButton("PrimaryButton", box, new Vector2(0.5f, 0f), new Vector2(560f, 150f), "", "button_green", null,
+                new Vector2(0f, 270f));
             endPrimaryLabel = endPrimaryButton.GetComponentInChildren<Text>();
 
-            endSecondaryButton = CreateButton("ReplayButton", box.transform, new Vector2(0.25f, 0.06f), new Vector2(0.75f, 0.2f), "Replay Level", ButtonPurple,
-                () => gameManager.RestartLevel());
+            endSecondaryButton = UiKit.TextButton("SecondaryButton", box, new Vector2(0.5f, 0f), new Vector2(420f, 120f), "", "button_purple", null,
+                new Vector2(0f, 110f));
+            endSecondaryLabel = endSecondaryButton.GetComponentInChildren<Text>();
 
             endPopup.SetActive(false);
         }
@@ -269,59 +349,6 @@ namespace GemKingdom
 #else
             go.AddComponent<StandaloneInputModule>();
 #endif
-        }
-
-        // ---------------------------------------------------------------- small UI helpers
-
-        static RectTransform CreateRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            return rect;
-        }
-
-        static Image CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Color color)
-        {
-            RectTransform rect = CreateRect(name, parent, anchorMin, anchorMax);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = GemSpriteFactory.RoundedSquare;
-            image.type = Image.Type.Sliced;
-            image.color = color;
-            return image;
-        }
-
-        Text CreateText(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, string content, int fontSize, Color color)
-        {
-            RectTransform rect = CreateRect(name, parent, anchorMin, anchorMax);
-            var text = rect.gameObject.AddComponent<Text>();
-            text.font = font;
-            text.text = content;
-            text.fontSize = fontSize;
-            text.fontStyle = FontStyle.Bold;
-            text.color = color;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
-            // Shrink the text automatically if it doesn't fit (e.g. narrow phone screens).
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 12;
-            text.resizeTextMaxSize = fontSize;
-            text.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.5f);
-            return text;
-        }
-
-        Button CreateButton(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, string label, Color color, UnityAction onClick)
-        {
-            Image image = CreatePanel(name, parent, anchorMin, anchorMax, color);
-            var button = image.gameObject.AddComponent<Button>();
-            if (onClick != null)
-                button.onClick.AddListener(onClick);
-            CreateText("Label", image.transform, Vector2.zero, Vector2.one, label, 48, Color.white);
-            return button;
         }
     }
 }

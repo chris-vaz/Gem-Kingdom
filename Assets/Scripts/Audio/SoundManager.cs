@@ -24,7 +24,6 @@ namespace GemKingdom
         static readonly int[] CascadeSemitones = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 };
 
         [SerializeField, Range(0f, 1f)] float volume = 0.7f;
-        [SerializeField] bool muted;
 
         [SerializeField] BoardManager board;
         [SerializeField] GameManager gameManager;
@@ -32,7 +31,7 @@ namespace GemKingdom
         AudioSource[] voices;
         int nextVoice;
 
-        AudioClip swapClip, invalidClip, matchClip, comboClip, winClip, loseClip, shuffleClip;
+        AudioClip swapClip, invalidClip, matchClip, comboClip, winClip, loseClip, shuffleClip, clickClip;
 
         void Awake()
         {
@@ -56,6 +55,7 @@ namespace GemKingdom
             winClip = SoundSynth.Win();
             loseClip = SoundSynth.Lose();
             shuffleClip = SoundSynth.Shuffle();
+            clickClip = SoundSynth.Click();
         }
 
         void OnEnable()
@@ -69,6 +69,7 @@ namespace GemKingdom
             }
             if (gameManager != null)
                 gameManager.StateChanged += OnStateChanged;
+            ButtonJuice.Clicked += OnButtonClicked;
         }
 
         // Always unsubscribe from what you subscribed to. Otherwise a destroyed object
@@ -84,6 +85,7 @@ namespace GemKingdom
             }
             if (gameManager != null)
                 gameManager.StateChanged -= OnStateChanged;
+            ButtonJuice.Clicked -= OnButtonClicked;
         }
 
         // ---------------------------------------------------------------- reactions
@@ -93,6 +95,8 @@ namespace GemKingdom
         void OnSwapRejected() => Play(invalidClip);
 
         void OnBoardShuffled() => Play(shuffleClip);
+
+        void OnButtonClicked() => Play(clickClip, pitch: Random.Range(0.96f, 1.04f));
 
         void OnMatchesCleared(MatchClearInfo info)
         {
@@ -113,13 +117,16 @@ namespace GemKingdom
                 Play(winClip);
             else if (state == GameState.Lost)
                 Play(loseClip);
+            else if (state == GameState.Playing)
+                Play(shuffleClip, volumeScale: 0.7f); // a "whoosh" as the gems rain in
         }
 
         // ---------------------------------------------------------------- playback
 
         void Play(AudioClip clip, float pitch = 1f, float volumeScale = 1f)
         {
-            if (muted || clip == null)
+            // The player's sound setting (title screen or bottom-bar button), saved between sessions.
+            if (!GameSettings.SoundOn || clip == null)
                 return;
 
             AudioSource voice = voices[nextVoice];

@@ -1,0 +1,965 @@
+# 📘 How Gem Kingdom Works: a Beginner's Guide
+
+This guide explains Gem Kingdom from the ground up. It assumes you are new to game development. Each idea is explained in plain words, then shown in the real code, so you can open the file and see it for yourself.
+
+**How to read it**
+
+- **Part 1** covers game-development basics that apply to every game.
+- **Part 2** walks through Gem Kingdom one system at a time, in the order things happen when you play.
+- **Part 3** is for looking things up: one frame traced step by step, where to look when something breaks, a list of every script, and a glossary.
+
+Take it one chapter at a time. After each chapter, open the file it mentions and find the code it talks about. You learn far more from reading the real thing than from any explanation.
+
+> 💡 Boxes like this one are **"try it"** ideas: small, safe changes that show you a concept in action. Edit values when you are *not* in Play mode, or Unity throws the changes away when you stop.
+
+---
+
+## Contents
+
+**Part 1: Game development basics**
+1. [What a game really is: the game loop](#1-what-a-game-really-is-the-game-loop)
+2. [Unity in ten minutes](#2-unity-in-ten-minutes)
+3. [Coordinates: four kinds of "where"](#3-coordinates-four-kinds-of-where)
+4. [The C# you'll see in this project](#4-the-c-youll-see-in-this-project)
+
+**Part 2: How Gem Kingdom works**
+
+5. [The big picture](#5-the-big-picture)
+6. [Data vs visuals: the most important idea](#6-data-vs-visuals-the-most-important-idea)
+7. [Building the board](#7-building-the-board)
+8. [Input: from your finger to a swap](#8-input-from-your-finger-to-a-swap)
+9. [The swap and the cascade loop](#9-the-swap-and-the-cascade-loop)
+10. [Finding matches](#10-finding-matches)
+11. [Gravity, bouncing and refilling](#11-gravity-bouncing-and-refilling)
+12. [Score, goals, winning and losing](#12-score-goals-winning-and-losing)
+13. [Shuffles and hints](#13-shuffles-and-hints)
+14. [Drawing gems without image files](#14-drawing-gems-without-image-files)
+15. [Juice: shards, shake, callouts and easing](#15-juice-shards-shake-callouts-and-easing)
+16. [Sound made from maths](#16-sound-made-from-maths)
+17. [The camera](#17-the-camera)
+18. [The UI: HUD, buttons and pop-ups](#18-the-ui-hud-buttons-and-pop-ups)
+19. [The title screen](#19-the-title-screen)
+20. [Saving settings](#20-saving-settings)
+21. [Editor helpers and startup tricks](#21-editor-helpers-and-startup-tricks)
+
+**Part 3: Reference**
+
+22. [One move, frame by frame](#22-one-move-frame-by-frame)
+23. [Where to look when…](#23-where-to-look-when)
+24. [Every script at a glance](#24-every-script-at-a-glance)
+25. [Glossary](#25-glossary)
+26. [What next?](#26-what-next)
+
+---
+
+# Part 1: Game development basics
+
+## 1. What a game really is: the game loop
+
+A film is a series of still pictures shown quickly, about 24 per second. A game works the same way, except the game has to **calculate** each picture just before showing it, because it depends on what the player is doing.
+
+Each picture is called a **frame**. The number of frames per second is the **frame rate** (FPS). Gem Kingdom typically runs at 60 FPS or more.
+
+Every frame, the game does the same three things, over and over, until you quit:
+
+```
+        ┌──────────────────────────────────────────────┐
+        ▼                                              │
+  1. READ INPUT     "Is the mouse pressed? Where?"     │
+        │                                              │
+  2. UPDATE         move gems, check matches,          │
+                    count down timers, change score    │
+        │                                              │
+  3. DRAW           show everything at its new place   │
+        └──────────────────────────────────────────────┘
+```
+
+This is the **game loop**. It is the heart of every game ever made, from Pong to Royal Match. Unity runs the loop for you; your job is to write what happens in step 2.
+
+### Delta time: why the clock matters
+
+Frames don't all take the same time. A fast PC might draw 144 frames a second, a slow phone 30. If you move a gem "0.1 units per frame", it moves almost 5× faster on the fast PC. That is a bug.
+
+The fix: multiply movement by **delta time** (`Time.deltaTime`), the number of seconds since the last frame.
+
+```csharp
+position.y -= fallSpeed * Time.deltaTime;   // units per SECOND, not per frame
+```
+
+Now a gem falls at the same speed on every device. You'll see `Time.deltaTime` (or `dt`) all over Gem Kingdom. Whenever something moves or changes over time, look for it.
+
+---
+
+## 2. Unity in ten minutes
+
+### Scenes, GameObjects and Components
+
+- A **Scene** is one "level" or "screen" of your game, saved as a file. Gem Kingdom has one: `Assets/Scenes/Game.unity`.
+- A scene contains **GameObjects**. A GameObject on its own is an empty box with a name and a position.
+- You give a GameObject abilities by attaching **Components** to it. A `Camera` component makes it a camera. A `SpriteRenderer` component makes it draw a picture. Your own scripts are components too.
+
+Think of a GameObject as a LEGO base plate and components as the bricks you click onto it.
+
+Every GameObject always has one component you cannot remove: the **Transform**. It holds the object's **position**, **rotation** and **scale**. Transforms can be **parented**: a child moves, turns and scales along with its parent. That's how every gem moves along with the board.
+
+### The windows you'll use
+
+| Window | What it shows |
+|---|---|
+| **Hierarchy** | Every GameObject in the scene, as a tree (parents and children) |
+| **Inspector** | The components of the selected GameObject, and their settings |
+| **Scene** view | A free camera for looking around while you build |
+| **Game** view | What the player sees |
+| **Project** | All files in `Assets/` |
+| **Console** | Log messages, warnings and errors (`Debug.Log` writes here) |
+
+### MonoBehaviour: how your scripts plug into the loop
+
+A script that can be attached to a GameObject is a class that **inherits from `MonoBehaviour`**:
+
+```csharp
+public class Gem : MonoBehaviour { ... }
+```
+
+Unity then calls special methods on it at the right moments. You never call these yourself; you just write them and Unity finds them by name. In the order they happen:
+
+| Method | When Unity calls it | Gem Kingdom uses it for |
+|---|---|---|
+| `Awake()` | Once, the moment the object is created | Setting things up: `BoardManager.Awake` creates the grid array and the board background |
+| `OnEnable()` | Every time the object is switched on | Subscribing to events (`SoundManager.OnEnable`) |
+| `Start()` | Once, just before its first `Update` (after **every** object has run `Awake`) | `GameManager.Start` opens the title screen |
+| `Update()` | **Every frame** | Animation and timers: `Gem.Update`, `TitleScreen.Update` |
+| `LateUpdate()` | Every frame, after **all** `Update`s are done | The camera: `CameraFitter` and `CameraShake` move the camera only after everything else has moved |
+| `OnDisable()` | When the object is switched off or destroyed | Unsubscribing from events |
+
+**Why `Awake` and then `Start`?** In `Awake` an object should only set *itself* up. By the time any `Start` runs, every object has finished `Awake`, so it is safe to talk to other objects.
+
+### The Inspector and `[SerializeField]`
+
+```csharp
+[SerializeField] float gravity = 110f;
+```
+
+`[SerializeField]` makes a private field show up in the Inspector, so you can tweak it without touching code. Unity saves the value in the scene file. **The number in the Inspector wins over the number in the code.** If you change `110f` in the code but the scene saved `110`, you won't see a difference until you also change it in the Inspector.
+
+### Play mode
+
+Pressing ▶ runs the game inside the editor. You can change Inspector values while playing to experiment, but **everything resets when you stop**. That is a safety net: you can't break your scene by experimenting.
+
+### Prefabs and assets (and why we mostly don't use them yet)
+
+Most Unity games build objects in the editor and save them as **prefabs** (reusable templates), with art made in other programs. Gem Kingdom builds almost everything **from code** at runtime: gems, the board, the UI, even the sounds. That makes every detail readable in a `.cs` file, which suits learning. Milestone 6 swaps some of it for real art.
+
+---
+
+## 3. Coordinates: four kinds of "where"
+
+The same gem has a position in four different "spaces". Most confusing bugs in games come from mixing them up.
+
+| Space | Unit | Example | Who uses it |
+|---|---|---|---|
+| **Grid space** | Cells (whole numbers) | `(3, 5)` = 4th column, 6th row | The game rules: `grid[x, y]`, `MatchFinder` |
+| **World space** | Unity units (decimals) | `(-0.5, 1.5, 0)` | Where sprites are drawn; physics |
+| **Screen space** | Pixels | `(812, 430)` | Mouse and touch positions |
+| **UI (canvas) space** | Canvas pixels, relative to anchors | "40 px below the top centre" | The HUD, buttons and title screen |
+
+Gem Kingdom converts between them in a few key places:
+
+- **Grid → world:** `BoardManager.CellToWorld(x, y)` = scale by cell size, then shift so the board is centred.
+- **World → grid:** `BoardManager.TryWorldToCell` is the reverse. It returns `false` if the point is outside the board.
+- **Screen → world:** `InputHandler.Update` calls `cam.ScreenToWorldPoint(...)`. The camera knows how pixels map onto the world.
+
+In grid space **y goes up**: row 0 is the bottom row. That's also why gravity means "lower y".
+
+---
+
+## 4. The C# you'll see in this project
+
+You don't need to know all of C# to read Gem Kingdom. These are the pieces it uses, with where to find them.
+
+| Idea | What it means | Example in Gem Kingdom |
+|---|---|---|
+| **class** | A blueprint for objects with data and behaviour | `Gem`, `BoardManager` |
+| **static class** | A toolbox of functions with no object needed | `MatchFinder`, `SoundSynth`, `UiKit`, `Easing` |
+| **enum** | A fixed list of named options | `GemType { None, Ruby, Sapphire, ... }`, `GameState { Menu, Playing, Won, Lost }` |
+| **struct** | A small "value" type, copied rather than shared | `MatchLine`, `MatchClearInfo`, `Vector2Int` |
+| **property** | A field with rules about reading and writing | `public int Score { get; private set; }`: anyone can read it, only `GameManager` can change it |
+| **`=>`** | A one-line method or property | `public void Play() => StartLevel(CurrentLevelIndex);` |
+| **2D array** | A grid of values | `Gem[,] grid`; `grid[x, y]` |
+| **`List<T>` / `HashSet<T>` / `Dictionary<K,V>`** | Collections: a growable list, a set with no duplicates, a lookup table | `List<MatchLine>`, `HashSet<Vector2Int>` of matched cells, cached sprites in `UiKit` |
+| **`out` parameter** | A method that returns extra results | `TryWorldToCell(world, out Vector2Int cell)` |
+| **nullable `T?`** | "a value, or nothing" | `Vector2Int? selectedCell` in `InputHandler` |
+| **event** | "Tell everyone who is listening that X happened" | `BoardManager.MatchesCleared`, see below |
+| **lambda** | A tiny unnamed function | `button.onClick.AddListener(() => Clicked?.Invoke());` |
+| **coroutine** | A method that pauses and continues in a later frame | `IEnumerator SwapRoutine(...)` with `yield return` |
+| **namespace** | A "folder" for class names | `namespace GemKingdom` at the top of each file |
+
+### Events: the observer pattern
+
+This one is so important it gets its own section.
+
+`BoardManager` must not need to know about sound, screen shake or the score display. If it did, every new feature would mean editing the board. Instead, the board **announces** what happened, and anyone interested **listens**:
+
+```csharp
+// BoardManager: the announcer
+public event Action<MatchClearInfo> MatchesCleared;
+...
+MatchesCleared?.Invoke(new MatchClearInfo(...));   // "?." = only if someone is listening
+
+// SoundManager: a listener
+void OnEnable()  { board.MatchesCleared += OnMatchesCleared; }   // start listening
+void OnDisable() { board.MatchesCleared -= OnMatchesCleared; }   // stop listening
+void OnMatchesCleared(MatchClearInfo info) { /* play a chime */ }
+```
+
+This is the **observer pattern**. You could add a new effect tomorrow, like confetti on big combos, without changing a single line of `BoardManager`. Always unsubscribe in `OnDisable`; otherwise a destroyed object can still get calls and cause errors.
+
+### Coroutines: doing things over time
+
+Normal methods run from start to finish in one frame. A **coroutine** can pause:
+
+```csharp
+IEnumerator SwapRoutine(Vector2Int a, Vector2Int b)
+{
+    SwapGems(a, b);                       // start the slide animation
+    yield return WaitForGemsToSettle();    // ⏸ pause here, frame after frame, until gems stop
+    var matches = MatchFinder.FindMatchLines(...);  // ▶ continues once they've stopped
+    ...
+}
+```
+
+- `yield return null` means "wait one frame".
+- `yield return new WaitForSeconds(0.2f)` means "wait 0.2 seconds".
+- `yield return OtherRoutine()` means "run that coroutine and wait until it finishes".
+
+You start one with `StartCoroutine(SwapRoutine(a, b))`. Without coroutines you'd need a pile of timers and "what step am I on?" variables. Search the code for `yield return` to find them all.
+
+---
+
+# Part 2: How Gem Kingdom works
+
+## 5. The big picture
+
+### What's in the scene
+
+Open `Game.unity` and look at the Hierarchy:
+
+| GameObject | Components (scripts) | Job |
+|---|---|---|
+| **Main Camera** | `Camera`, `CameraFitter`, `CameraShake`, `AudioListener` | Frames the board on any screen; shakes on combos |
+| **Global Light 2D** | `Light2D` | Lights the 2D scene (URP) |
+| **GameManager** | `GameManager` | The referee: menu, moves, score, goals, win/lose |
+| **Board** | `BoardManager`, `InputHandler` | The board and its gems; turns taps into swaps |
+| **GameUI** | `GameUI` | Builds all the UI: HUD, buttons, end window, title screen |
+| **SoundManager** | `SoundManager` | Makes and plays every sound |
+
+During play you'll also see objects created by code: `Gems` (under Board), `Shards`, and a `Canvas` full of UI.
+
+### Who talks to whom
+
+```
+                   ┌──────────────── TitleScreen ── "PLAY" ──┐
+                   │                                          ▼
+ InputHandler ── "swap A and B" ──▶ BoardManager ◀── BuildBoard / ClearBoard ── GameManager
+                                     │   │                                          ▲   │
+                                     │   └── UseMove, CollectGem, AddScore,         │   │
+                                     │       OnBoardSettled ─────────────────────────┘   │
+                                     │                                                   │
+                 events: SwapStarted, SwapRejected,                 events: Changed,
+                 MatchesCleared, BoardShuffled                      StateChanged
+                                     │                                                   │
+                                     ▼                                                   ▼
+                     SoundManager, CameraShake, GameUI            GameUI, TitleScreen, SoundManager
+```
+
+Solid commands go **down** (the manager tells the board what to do). News goes **up and out** through events (the board tells whoever cares what happened). Each script has one job, so when something breaks you know which file to open.
+
+### What happens when you press ▶
+
+1. Unity creates every GameObject and runs all the `Awake`s. The board makes an empty grid and draws its frame. `GameUI` builds the HUD, the buttons, the hidden end window and the title screen.
+2. `GameFeelBootstrap` checks that a `SoundManager` and `CameraShake` exist and adds them if they're missing (chapter 21).
+3. All the `Start`s run. `GameManager.Start` calls `ShowMenu()`: the state becomes **Menu** and the `StateChanged` event fires.
+4. `TitleScreen` hears `StateChanged(Menu)` and fades itself in. You see the logo.
+5. You press **PLAY**. That calls `GameManager.Play()` → `StartLevel()`: moves and score reset, the state becomes **Playing**, and `board.BuildBoard()` makes gems rain in.
+6. `TitleScreen` hears `StateChanged(Playing)` and fades out. `SoundManager` plays a whoosh. You're in the game.
+
+---
+
+## 6. Data vs visuals: the most important idea
+
+There are two versions of the board:
+
+1. **The data**: `Gem[,] grid` in `BoardManager`, an 8×8 array saying which gem is in which cell. `MatchFinder` uses an even simpler copy, a `GemType[,]` that only stores the *types* (`GetTypeGrid()` makes it).
+2. **The visuals**: the gem GameObjects you see, which **animate towards** where the data says they belong.
+
+When two gems swap, the data changes **instantly**. The pictures then take 0.15 s to slide. When gems fall, the array is updated at once and the sprites catch up with gravity.
+
+**Why?** Rules are much easier to get right on a plain grid of numbers than on moving pictures. "Is there a match?" is a simple question about an array; it would be a nightmare to answer by looking at sprites mid-animation. The rules never have to wait for or care about animation.
+
+This split (a **model** for the rules, a **view** for the looks) is used in nearly every game. Keep it in mind for every feature you add.
+
+---
+
+## 7. Building the board
+
+📄 `BoardManager.BuildBoard`, `FillBoardRoutine`, `GenerateStartingLayout`, `WouldMakeMatch`
+
+A fresh board must follow two rules:
+
+1. **No ready-made matches.** Otherwise gems would vanish before the player did anything.
+2. **At least one possible move.** Otherwise the player is stuck from the start.
+
+`GenerateStartingLayout` fills the grid left to right, bottom to top. For each cell it picks a random gem type, and if that type **would** make three in a row, it picks again:
+
+```csharp
+do { type = GemTypes.Random(); }
+while (WouldMakeMatch(layout, x, y, type));
+```
+
+`WouldMakeMatch` only checks the two cells to the left and the two below. Because we fill in order, those are the only neighbours that exist yet. That's a nice example of using what you know to skip work.
+
+Then it asks `MatchFinder.HasPossibleMove(layout)`. If the answer is no, it throws the layout away and tries again (up to 100 times).
+
+Finally, `FillBoardRoutine` spawns each gem **above** the board and lets it fall into place, so the board "rains in".
+
+> 💡 **Try it:** select **Board** in the Hierarchy and set Width to 6. Press Play. Everything still works, because no code assumes 8.
+
+---
+
+## 8. Input: from your finger to a swap
+
+📄 `Input/InputHandler.cs`
+
+Every frame, `InputHandler.Update`:
+
+1. **Checks it may act.** `board.CanAcceptInput` is false while gems are moving, or when you're not playing. Taps during a cascade are ignored, which prevents a whole class of bugs.
+2. **Reads the pointer** (`ReadPointer`). It works with mouse *and* touch via the **Input System** package.
+3. **Converts screen → world** with `ScreenToWorldPoint`, then **world → grid** with `TryWorldToCell`.
+4. Supports two ways to swap:
+   - **Tap, tap:** the first tap selects a gem (it grows slightly); tapping a **neighbour** swaps them.
+   - **Drag:** press a gem and move your finger more than `dragThreshold` (0.4 cells). It looks at whichever direction you moved most (left/right or up/down) and swaps with that neighbour.
+
+```csharp
+Vector2Int direction = Mathf.Abs(delta.x) > Mathf.Abs(delta.y)
+    ? new Vector2Int((int)Mathf.Sign(delta.x), 0)   // mostly sideways
+    : new Vector2Int(0, (int)Mathf.Sign(delta.y));  // mostly up/down
+```
+
+Notice that `InputHandler` doesn't know anything about matching. It just says "please swap these two cells" (`board.TrySwap`). One job per script.
+
+---
+
+## 9. The swap and the cascade loop
+
+📄 `BoardManager.SwapRoutine`, `ResolveMatchesRoutine`
+
+This is the game's main loop, written as coroutines:
+
+```
+SwapRoutine
+ ├─ isBusy = true                       (blocks input)
+ ├─ swap the two gems in the data, start the slide animation
+ ├─ announce SwapStarted                (swish sound)
+ ├─ wait until the gems stop sliding
+ ├─ any match?  NO → announce SwapRejected (boop), swap back, wait, done. No move used.
+ │              YES ↓
+ ├─ gameManager.UseMove()
+ ├─ ResolveMatchesRoutine ─┐
+ │                         │  cascade = 0
+ │                         │  repeat while there are matches:
+ │                         │    cascade++
+ │                         │    1. pop every matched gem, tell GameManager what was collected
+ │                         │    2. score it, announce MatchesCleared (sound, shake, "Great!")
+ │                         │    3. wait 0.2 s, then gravity + refill, wait until gems land
+ │                         │    4. look for new matches made by the falling gems
+ ├─ ShuffleIfStuckRoutine  (if there's no possible move left)
+ ├─ isBusy = false
+ └─ gameManager.OnBoardSettled()       (→ won? lost?)
+```
+
+A **cascade** is when falling gems land in a new match by themselves. Each extra round of the loop is one more cascade step. Cascades feel great because the player gets something for free, so the game rewards them: points are multiplied by the cascade number, the chime goes up in pitch, and the screen shakes.
+
+The `isBusy` flag is a simple **lock**. While it's true, input is ignored and the hint timer stops. Without it, a player could swap gems that are in mid-air.
+
+---
+
+## 10. Finding matches
+
+📄 `Board/MatchFinder.cs`
+
+`MatchFinder` is a **pure logic** class: it takes a grid of gem types and answers questions about it. No GameObjects, no animation, no Unity magic. That makes it easy to understand and to test.
+
+### Finding lines: `FindMatchLines`
+
+It walks along each row, measuring **runs** of the same type:
+
+```
+Row:   🔴 🔴 🔴 🔵 🟢 🟢 🟢 🟢
+       └─ run 3 ─┘ └1┘ └── run 4 ──┘
+       match!          match! (a "line of 4", worth a bonus)
+```
+
+Then it does the same up each column. Each run of 3 or more becomes a `MatchLine` (type, start cell, length, horizontal or vertical).
+
+`CellsOf(lines)` turns the lines into a `HashSet` of cells. A set stores each cell only once, so the corner of an **L** or **T** shape (part of two lines) isn't popped or counted twice.
+
+### Is there any move at all? `TryFindPossibleMove`
+
+It tries every possible swap with the right neighbour and the neighbour above, on the plain grid of gem types. After each swap it checks for a match with `HasMatchAt` (only looking around the two swapped cells, which is much cheaper than a full search) and swaps back. The first swap that works is the answer. It's used for the hint and to decide whether the board needs shuffling.
+
+This is **brute force**: try everything. For 8×8 that's only about 112 swaps, which a computer does in a blink, so it's the right tool here.
+
+---
+
+## 11. Gravity, bouncing and refilling
+
+### Moving gems down in the data: `CollapseAndRefill`
+
+📄 `BoardManager.CollapseAndRefill`
+
+For each column, it walks from the bottom up with a "write position" `writeY`, the lowest cell that still needs a gem:
+
+```
+Before      After collapse     After refill
+ 🟢           ·                  🆕   ← new gems spawn above
+ ·            🟢                  🆕      the board and fall in
+ 🔵    →      🔵         →        🟢
+ ·            🔴                  🔵
+ 🔴           🟡                  🔴
+ 🟡                               🟡
+```
+
+Every existing gem moves down to `writeY`, and `writeY` goes up by one. Whatever is left above `writeY` is empty, so new random gems are spawned **above** the board for those cells.
+
+### Making them fall like real objects: `Gem.UpdateFall`
+
+📄 `Tiles/Gem.cs`, `UpdateFall`
+
+Instead of sliding at a fixed speed, each gem has a **speed** that gravity increases every frame. This is real (simplified) physics:
+
+```csharp
+fallSpeed += gravity * dt;          // gravity is an ACCELERATION: it changes speed
+position.y -= fallSpeed * dt;       // speed changes position
+```
+
+These two lines are called **Euler integration**: acceleration → velocity → position, a small step each frame. Almost every physics engine is a cleverer version of this.
+
+When the gem reaches (or passes) its target cell:
+
+- **Bounce (restitution):** the speed is flipped upwards and only a fraction is kept: `bounceSpeed = impactSpeed * bounciness` (0.25). A bounciness of 1 would bounce forever; 0 wouldn't bounce at all. The bounce is also capped (`maxBounceSpeed`) so gems that fall a long way don't fly off.
+- **Stop:** when the bounce would be tiny, the gem just stops. Very small bounces look like jitter, not like a bounce.
+- **Squash and stretch:** while falling fast, the gem stretches slightly tall and thin; on impact it squashes wide and flat, then springs back (`Gem.UpdateScale`). This is one of Disney's classic **12 principles of animation**. It makes things feel like they have weight.
+
+> 💡 **Try it:** set **Board → Bounciness** to 0.6 and press Play. Then try 0. Feel the difference.
+
+---
+
+## 12. Score, goals, winning and losing
+
+📄 `Core/GameManager.cs`, `Levels/LevelConfig.cs`, `BoardManager.ScoreFor`
+
+### Levels
+
+A `LevelConfig` is plain data: a name, a number of moves, and a list of goals like "collect 20 Ruby". The three default levels are made in `LevelConfig.CreateDefaultLevels()`, and you can edit them in the Inspector on **GameManager → Levels**.
+
+### Score
+
+```
+points = (gems × 10  +  60 per line of 4  +  150 per line of 5+)  ×  cascade number
+```
+
+So the second step of a chain reaction is worth double, the third triple, and so on. When you win, each move you didn't use adds a **bonus** of 100. Rewarding leftover moves encourages efficient play.
+
+### The state machine
+
+`GameManager` is always in exactly one **state**:
+
+```
+           PLAY              goals done            ┌──────┐
+  ┌──────┐ ───▶ ┌─────────┐ ───────────▶ ┌─────┐   │      │
+  │ Menu │      │ Playing │              │ Won │ ──┘ Next Level / Replay → Playing
+  └──────┘ ◀─── └─────────┘ ───────────▶ └─────┘
+     ▲     Home      │      out of moves  ┌──────┐
+     └───────────────┴──────────────────▶ │ Lost │ ── Try Again → Playing, Home → Menu
+                                          └──────┘
+```
+
+This is a **finite-state machine**: a fixed list of states, and clear rules for moving between them. The state decides what's allowed. For example, input only works in `Playing`, and the title screen is only visible in `Menu`. Every time the state changes, `GameManager` raises `StateChanged`, so the UI, the title screen and the sound all react without `GameManager` knowing they exist.
+
+### When is the game won or lost?
+
+Only when the board has **settled** (`OnBoardSettled`, called at the end of `SwapRoutine`). If we checked as soon as moves hit 0, a cascade that was still falling might have completed the goals, and you'd lose a game you actually won. Checking only when everything has stopped is fair to the player.
+
+---
+
+## 13. Shuffles and hints
+
+📄 `BoardManager.ShuffleIfStuckRoutine`, `Update`, `ShowHint`
+
+- **Shuffle:** after every move, if `MatchFinder.HasPossibleMove` says no swap could ever make a match, the board pops every gem (without shards), announces `BoardShuffled`, and deals a fresh board. The player never gets stuck.
+- **Hint:** `BoardManager.Update` counts the seconds since your last action (`idleTimer`). After 5 seconds (`hintDelay`), it asks `TryFindPossibleMove` for a valid swap and makes those two gems wobble. Any tap resets the timer (`ResetIdleTimer`).
+
+Both exist because a stuck or confused player quits. Good games quietly help.
+
+---
+
+## 14. Drawing gems without image files
+
+📄 `Tiles/GemSpriteFactory.cs`
+
+Every gem picture is **painted pixel by pixel in code** when the game starts. Here's how.
+
+### Signed distance functions (SDFs)
+
+For each shape there is a function that answers: *"How far is this point from the edge of the shape?"*
+
+- negative → inside the shape
+- zero → exactly on the edge
+- positive → outside
+
+```csharp
+static float ShapeDistance(GemType type, Vector2 p)   // e.g. a hexagon, a star, a box...
+```
+
+A circle's SDF is just `distance from centre − radius`. The box, hexagon, star and triangle use a bit more geometry, but the idea is the same.
+
+### Painting the texture: `CreateGemSprite`
+
+For every pixel of a 128×128 texture:
+
+1. Work out the pixel's position `p` from −1 to 1.
+2. Ask the SDF for the distance to the edge.
+3. **Transparency (anti-aliasing):** fully opaque inside, fully transparent outside, with a **one-pixel fade** at the edge. That fade is what stops edges from looking jagged.
+4. **Colour:** a gradient from dark (bottom) to light (top); a slightly darker "facet" on one half; a dark **outline** near the edge (the distance tells us how near); and a white **gloss** highlight in the top-left.
+5. Save all the pixels into a `Texture2D` and wrap it in a `Sprite`.
+
+Sprites are cached in a `Dictionary`, so each one is painted only once.
+
+Each gem type has a different **shape and** colour (square Ruby, round Sapphire, diamond Emerald, star Topaz, hexagon Amethyst). Players who can't tell red from green can still tell a star from a square. That's an accessibility choice, and also good design.
+
+The **UI** is the exception: its panels, buttons and logo are PNG images in `Assets/Resources/UI/` (chapter 18).
+
+---
+
+## 15. Juice: shards, shake, callouts and easing
+
+"**Juice**" is game-design slang for the extra feedback that makes actions feel good: effects, sounds, bounces. A match-3 with no juice is a spreadsheet. Milestone 1 was all about juice; its notes ([M1-gem-juice.md](milestones/M1-gem-juice.md)) go into more depth.
+
+### Shattering shards
+
+📄 `Feel/GemShard.cs`
+
+When a gem pops, `GemShard.SpawnBurst` creates 7 small triangles spread around a circle. Each gets:
+
+- a **velocity** (outward, plus a little upward "pop"),
+- an **angular velocity** (how fast it spins, in degrees per second),
+- **gravity** and **drag** (air resistance that slows it down).
+
+`GemShard.Update` moves and spins each shard with the same Euler integration as the falling gems, shrinks and fades it, and destroys it after about half a second. This is a hand-made **particle system**; Unity also has a built-in one we may use later.
+
+### Screen shake
+
+📄 `Feel/CameraShake.cs`
+
+Shaking uses a value called **trauma** (0 to 1):
+
+- A combo adds trauma (`AddTrauma`); a bigger combo adds more.
+- The shake strength is **trauma²**. Squaring makes small trauma very gentle and big trauma dramatic.
+- Trauma drains a little every second, so the shake fades out by itself.
+- The direction comes from **Perlin noise**, a smooth kind of randomness. Plain `Random` makes the camera jitter; Perlin noise makes it wobble.
+
+Ordinary matches don't shake at all. Shaking constantly is tiring, so it's saved for moments that deserve it.
+
+### Combo callouts
+
+📄 `UI/ComboCallout.cs`, `MatchClearInfo.ComboLevel`
+
+`ComboLevel` is (cascade − 1), plus 1 for a line of 4 or 2 for a line of 5+. Level 1 shows "Good!", up to level 4 "Spectacular!". The word pops in with an overshoot, holds, then floats up and fades.
+
+### Easing: why things don't move in straight lines
+
+📄 `UI/Easing.cs`
+
+If you move something from A to B at a constant speed, it looks robotic. Real objects speed up and slow down. An **easing curve** takes a progress value `t` from 0 to 1 and bends it:
+
+| Curve | Formula (roughly) | Feels like | Used for |
+|---|---|---|---|
+| Linear | `t` | A robot | — |
+| SmoothStep | `t²(3 − 2t)` | Gentle start and stop | Gem swaps |
+| EaseOutCubic | `1 − (1 − t)³` | Fast start, soft landing | Fades |
+| EaseOutBack | goes past 1, then settles | A bounce: "boing!" | Callouts, pop-up windows, the logo |
+
+```
+ 1.0 ┤            ╭──╮__        ← EaseOutBack overshoots, then settles
+     │         ╭─╯              
+     │      ╭─╯   ╭────────     ← SmoothStep
+     │    ╭╯   ╭─╯              
+ 0.0 ┼───╯__╭─╯                
+     0                   1  t →
+```
+
+---
+
+## 16. Sound made from maths
+
+📄 `Audio/SoundSynth.cs`, `Audio/SoundManager.cs`
+
+There are no audio files in Gem Kingdom. Every sound is **calculated** when the game starts.
+
+### What a sound is, to a computer
+
+Sound is air vibrating. A digital sound is a long list of numbers between −1 and 1 (**samples**), describing where the speaker cone should be, 44,100 times per second (the **sample rate**).
+
+### Making a note: `AddTone`
+
+1. **Pick a wave shape**: a sine wave sounds pure, a triangle soft like a flute, a square buzzy and retro, and random **noise** hisses.
+2. **Pick a frequency**: how many waves per second. More waves = higher pitch. 440 waves/second is the note A.
+3. **Shape the volume over time** (an **envelope**): a 5 ms fade-in so it doesn't click, then a fade-out. A fast fade-out sounds like a pluck; a slow one like a bell.
+4. Add each note into a buffer (several notes added together = a chord), clamp to −1..1, and turn it into an `AudioClip` with `AudioClip.Create`.
+
+Each sound in `SoundSynth` (Swap, Invalid, Match, Combo, Win, Lose, Shuffle, Click) is just a few `AddTone` calls with different settings.
+
+### Playing them: `SoundManager`
+
+`SoundManager` listens to events (observer pattern again) and plays the right clip. It keeps 8 `AudioSource`s ("voices") and uses them in turn, so several sounds can overlap.
+
+The nicest trick: **each cascade step plays the match chime higher**, following a musical **pentatonic scale** (notes that always sound good together). Going up 12 semitones doubles the frequency, so:
+
+```csharp
+float pitch = Mathf.Pow(2f, semitones / 12f);
+```
+
+A long chain reaction plays a little rising melody. That's why big cascades feel so rewarding.
+
+---
+
+## 17. The camera
+
+📄 `Core/CameraFitter.cs`
+
+Gem Kingdom uses an **orthographic** camera: no perspective, things don't shrink with distance. That's what you want for 2D.
+
+An orthographic camera's `orthographicSize` is **half the height** of what it sees, in world units. `CameraFitter.LateUpdate` works out the size every frame:
+
+1. How big is the board, plus some padding?
+2. How much of the screen is free (minus space reserved for the HUD at the top and the buttons at the bottom)?
+3. Choose a size big enough to fit the board's **height and** its **width** at the current screen shape (`cam.aspect` = width ÷ height).
+4. Move the camera so the board sits in the middle of the free area, and stretch the gradient background to fill the view.
+
+Because this runs every frame, the game fits a wide PC monitor and a tall phone, and adapts if you resize the window.
+
+It runs in `LateUpdate`, and `CameraShake` runs after it (`[DefaultExecutionOrder(100)]`). The fitter first puts the camera in the right place, then the shake nudges it. If they ran the other way round, the fitter would erase the shake.
+
+---
+
+## 18. The UI: HUD, buttons and pop-ups
+
+📄 `UI/GameUI.cs`, `UI/UiKit.cs`, `UI/UiSpring.cs`, `UI/ButtonJuice.cs`, `UI/UiPopIn.cs`
+
+### How Unity UI works (UGUI)
+
+Game objects like gems live in the **world**. UI lives on a **Canvas**, a flat layer drawn on top of the screen.
+
+- **Screen Space - Overlay:** the canvas always covers the screen, whatever the camera does. Screen shake doesn't move the HUD.
+- **RectTransform:** UI objects use this instead of a plain Transform. It has **anchors**: points on the parent (0..1) that the element sticks to. Anchor `(0.5, 1)` = top centre. An element anchored there stays at the top centre on any screen.
+- **CanvasScaler:** the UI is designed for a **reference resolution** of 1080×1920, and the scaler resizes it to the real screen. `matchWidthOrHeight = 1` scales by **height**, so the HUD is always the same share of the screen.
+- **Image**, **Text**, **Button**: the building blocks. `GameUI` makes all of them in code.
+- **EventSystem + GraphicRaycaster:** these find which UI element is under your finger. Without them, buttons don't react. `GameUI.EnsureEventSystem` creates one if needed.
+- **Draw order:** later children draw **on top**. That's why the title screen is created last.
+
+### The UI skin and 9-slicing
+
+The panels, ribbon, buttons and icons are PNG images in `Assets/Resources/UI/`, styled to match the logo.
+
+Panels are **9-sliced**: the image is cut into a 3×3 grid. The four corners never stretch; the edges stretch in one direction; the middle stretches in both. One small image can then make a panel of any size, and its rounded corners and border always stay crisp.
+
+```
+┌───┬─────────┬───┐
+│ ◜ │  ─────  │ ◝ │   corners: never stretched
+├───┼─────────┼───┤
+│ │ │ (fills) │ │ │   edges: stretched one way
+├───┼─────────┼───┤
+│ ◟ │  ─────  │ ◞ │   centre: stretched both ways
+└───┴─────────┴───┘
+```
+
+The slice lines (the "border") are stored in each PNG's `.meta` file.
+
+**`Resources` folder:** anything inside a folder named `Resources` can be loaded by name at runtime: `Resources.Load<Sprite>("UI/panel")`. `UiKit.Sprite(name)` does this and remembers each sprite after the first load. If a sprite is missing, it logs a warning and falls back to a plain rounded square, so the game still runs.
+
+### UiKit: the toolbox
+
+Building UI in code needs many lines per element. `UiKit` wraps the common patterns into one-liners:
+
+| Helper | Makes |
+|---|---|
+| `UiKit.Box(...)` | An empty RectTransform at an anchor, with a size |
+| `UiKit.Panel(...)` | A 9-sliced panel |
+| `UiKit.Label(...)` | Text in the logo font (Lilita One), with a dark outline and drop shadow so it's readable on anything |
+| `UiKit.TextButton(...)` | A green, purple or gold button with a label |
+| `UiKit.IconButton(...)` | A round button with an icon (home, sound, restart) |
+
+It also defines the **palette** (Ink, Gold, Cream, Danger). Using the same few colours everywhere makes the UI look designed rather than assembled.
+
+### The HUD
+
+`GameUI.BuildHud` makes three panels at the top: **Moves**, **Goals** (with a red ribbon showing the level name, and one icon + counter per goal) and **Score**. The bottom bar has **Home**, **Sound** and **Restart** buttons.
+
+`GameUI.Refresh` runs whenever `GameManager.Changed` fires and updates the numbers. Details worth noticing:
+
+- **Moves** turn red at 5 or fewer, to create a little tension.
+- A finished goal swaps its number for a green tick.
+- **Rolling score:** the score counts up towards the real number instead of jumping:
+
+  ```csharp
+  displayedScore = Mathf.Lerp(displayedScore, target, 1f - Mathf.Exp(-8f * dt));
+  ```
+
+  Each frame it closes part of the gap. Using `Exp(-speed × dt)` makes it frame-rate independent (chapter 1): it rolls at the same speed at 30 or 144 FPS.
+
+### Springs: why the buttons feel alive
+
+📄 `UI/UiSpring.cs`
+
+When a number changes, its panel "punches" (briefly grows and wobbles back). When you press a button, it squashes, and on release it boings. Both use a **spring**, simulated with **Hooke's law**:
+
+```csharp
+float acceleration = stiffness * (Target - scale) - damping * velocity;
+velocity += acceleration * dt;
+scale    += velocity * dt;
+```
+
+- The further the scale is from its `Target`, the harder the spring pulls it back (**stiffness**).
+- **Damping** is friction: it slows the wobble so it settles.
+- `Kick(impulse)` gives it a sudden push, the "punch".
+
+It's the same Euler integration as the falling gems, applied to a size instead of a position. Springs are popular in game UI because they react naturally to being interrupted. Press a button twice quickly and the wobble just continues smoothly.
+
+### Button juice
+
+📄 `UI/ButtonJuice.cs`
+
+`ButtonJuice` listens for pointer events from Unity's EventSystem:
+
+- **Pointer down** → spring target 0.9 (the button squashes).
+- **Pointer up** → target back to 1, plus a `Kick` for the boing.
+- **Pointer exit** (finger slides off) → back to 1.
+
+It also raises a **static** event, `ButtonJuice.Clicked`, whenever any button is clicked. `SoundManager` listens and plays a click. One listener covers every button in the game.
+
+### The end window
+
+When the state becomes **Won** or **Lost**, `GameUI.RefreshEndPopup` shows a darkened overlay and a window:
+
+- **Won:** "Level Complete!", the score and the move bonus, with **Next Level** and **Replay** buttons.
+- **Lost:** "Out of Moves", with **Try Again** and **Home** buttons.
+
+The window has a `UiPopIn` component. Every time it's switched on (`OnEnable`), it starts small and transparent, then scales up with `EaseOutBack`, overshooting slightly, and fades in. It uses a **CanvasGroup**, a component that fades a whole UI branch (window, text and buttons) with a single `alpha` value.
+
+---
+
+## 19. The title screen
+
+📄 `UI/TitleScreen.cs`
+
+The title screen is the first thing a player sees, so it has to sell the game in two seconds. It's built in layers, back to front:
+
+1. **Background gradient**, which also blocks taps from reaching the board behind it.
+2. **Floating gems**: 16 gem sprites drifting upwards and spinning. When one leaves the top, it wraps around to the bottom at a random spot.
+3. **Light rays**: a sunburst slowly rotating behind the logo, plus a soft glow that "breathes".
+4. **The logo**: pops in with `EaseOutBack`, then bobs up and down and gently breathes (scales by ±1.5%).
+5. **Tagline**, the **PLAY** button (pulsing slightly: "press me!") and the current level.
+6. A **sound** button and the **version number** (`GameInfo.Version`).
+7. **Sparkles**: each one twinkles on its own rhythm using `|sin(time)|³`, which stays near 0 most of the time and flashes briefly to 1.
+
+### Parallax: faking depth
+
+Smaller floating gems are **fainter and slower**. Your brain reads "small, faint and slow" as "far away", so a flat screen gets a sense of depth. This trick is called **parallax**. It's how old 2D games made backgrounds feel deep.
+
+```csharp
+float depth = Mathf.InverseLerp(70f, 170f, size);   // 0 = small (far), 1 = big (near)
+alpha       = Mathf.Lerp(0.18f, 0.45f, depth);      // far = fainter
+speed       = Mathf.Lerp(0.015f, 0.045f, depth);    // far = slower
+```
+
+### Showing and hiding
+
+`TitleScreen` listens to `GameManager.StateChanged`: in **Menu** it fades in, in any other state it fades out (a CanvasGroup's alpha moving over 0.35 s). While invisible, its `Update` stops early and skips all the animation work. Its animations use `Time.unscaledDeltaTime`, so they'd keep running even if the game were paused with `Time.timeScale = 0`.
+
+### A real bug, and the lesson in it
+
+The first version of the title screen **never hid**. The cause is a Unity rule worth remembering:
+
+> **`AddComponent` runs the new component's `Awake` and `OnEnable` immediately**, before the next line of your code.
+
+The code added `TitleScreen`, then set its `gameManager` field on the next line. But `OnEnable`, which subscribes to `gameManager.StateChanged`, had already run while `gameManager` was still empty, so it never subscribed and never heard "Playing".
+
+The fix (`TitleScreen.Create`): add the component to an **inactive** GameObject, fill in its fields, *then* switch the object on:
+
+```csharp
+root.gameObject.SetActive(false);                    // OnEnable can't run yet
+var title = root.gameObject.AddComponent<TitleScreen>();
+title.gameManager = gameManager;                     // set everything up first
+...
+root.gameObject.SetActive(true);                     // NOW OnEnable runs, with everything ready
+```
+
+This was found by an automatic test that played the game and took screenshots: the "playing" screenshot still showed the title. Always look at the result, not just the absence of errors.
+
+---
+
+## 20. Saving settings
+
+📄 `Core/GameSettings.cs`
+
+The sound on/off choice is remembered between sessions using **PlayerPrefs**, Unity's simple key-value storage (on Windows it lives in the registry; on phones in the app's preferences):
+
+```csharp
+public static bool SoundOn
+{
+    get => PlayerPrefs.GetInt("GemKingdom.SoundOn", 1) == 1;   // default: on
+    set { PlayerPrefs.SetInt("GemKingdom.SoundOn", value ? 1 : 0); PlayerPrefs.Save(); Changed?.Invoke(); }
+}
+```
+
+PlayerPrefs only stores ints, floats and strings, so the bool is stored as 1 or 0. The `Changed` event tells both sound buttons (title screen and bottom bar) to update their icon. PlayerPrefs is fine for settings. For real save data (levels, stars) in Milestone 4, we'll use a proper save file.
+
+---
+
+## 21. Editor helpers and startup tricks
+
+- **`Editor/GemKingdomSetup.cs`** adds a **Gem Kingdom** menu to the Unity editor. **Rebuild Game Scene** recreates the whole scene from code and wires the references together. Scripts inside a folder named `Editor` only run in the editor and are never included in the built game.
+- **`Feel/GameFeelBootstrap.cs`** uses `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`. Unity calls this method automatically right after the scene loads. It adds a `SoundManager` and `CameraShake` if the scene doesn't have them, so an older scene still gets sound and shake without being rebuilt.
+- **`Core/GameInfo.cs`** holds the version number shown on the title screen. Update it when you release a new version.
+
+---
+
+# Part 3: Reference
+
+## 22. One move, frame by frame
+
+Here's everything that happens when you drag a Ruby to the right to make a line of four, and the falling gems make one more match:
+
+| When | What happens | Where |
+|---|---|---|
+| Frame 1 | Finger goes down on a Ruby. Converted screen → world → cell `(2, 3)`. Gem is selected and grows slightly. | `InputHandler.OnPress` |
+| Frames 2–6 | Finger moves right. Once it's moved 0.4 cells, direction = right. | `InputHandler.OnDrag` |
+| Frame 6 | `board.TrySwap((2,3), (3,3))` starts `SwapRoutine`. Data swapped instantly; both gems start sliding. `SwapStarted` → swish sound. | `BoardManager.SwapRoutine` |
+| 0.15 s | Gems finish sliding. `FindMatchLines` finds a horizontal line of 4 Rubies. `UseMove()` → moves 25 → 24 → `Changed` → HUD moves panel punches. | `MatchFinder`, `GameManager`, `GameUI` |
+| Same frame | Cascade 1: 4 gems pop and shatter into shards. `CollectGem(Ruby)` × 4 → goal counter goes down. Score = (4×10 + 60) × 1 = 100. `MatchesCleared` → chime, "Good!" callout (line of 4 = combo level 1), small screen shake. | `ResolveMatchesRoutine` |
+| +0.2 s | `CollapseAndRefill`: gems above drop into the gaps; 4 new gems spawn above the board. Gravity takes over. | `BoardManager`, `Gem.UpdateFall` |
+| Next ~0.4 s | Gems accelerate down, land, squash, bounce a little and settle. | `Gem.UpdateFall`, `UpdateScale` |
+| Landed | A new match of 3 is found → cascade 2: points × 2, chime one note higher, "Good!" again (cascade 2 = combo level 1). | `ResolveMatchesRoutine` |
+| … | No more matches. `HasPossibleMove` = yes, so no shuffle. | `ShuffleIfStuckRoutine` |
+| End | `isBusy = false`, input works again. `OnBoardSettled()`: goals not done, moves left → keep playing. | `GameManager.OnBoardSettled` |
+| Every frame | The score label rolls up to the new total; the camera fits the board; shake fades. | `GameUI.Update`, `CameraFitter`, `CameraShake` |
+
+---
+
+## 23. Where to look when…
+
+| Problem or question | Look in |
+|---|---|
+| Taps don't do anything | `InputHandler.Update` (is `CanAcceptInput` false?), `BoardManager.isBusy` |
+| A match isn't detected, or the wrong gems pop | `MatchFinder.FindMatchLines`, `CellsOf` |
+| Gems fall weirdly, too fast or too bouncy | `Gem.UpdateFall`; Inspector: Board → Gravity, Bounciness |
+| Score seems wrong | `BoardManager.ScoreFor`, `GameManager.AddScore` / `OnBoardSettled` |
+| Level too hard or easy | Inspector: GameManager → Levels |
+| Won/lost too early or too late | `GameManager.OnBoardSettled`, `AreObjectivesComplete` |
+| Board doesn't fit the screen | `CameraFitter.LateUpdate`, padding in the Inspector |
+| UI in the wrong place | Anchors and offsets in `GameUI.BuildHud` / `BuildBottomBar` |
+| Button doesn't react | Is something on top blocking it? Is there an EventSystem? (`GameUI.EnsureEventSystem`) |
+| UI image looks like a plain rounded square | The sprite name in `UiKit.Sprite(...)` doesn't exist in `Resources/UI`; check the Console warning |
+| No sound | Sound button / `GameSettings.SoundOn`; volume on SoundManager |
+| A new effect should happen on matches | Subscribe to `BoardManager.MatchesCleared` (don't edit the board) |
+| Something happens on win/lose/menu | Subscribe to `GameManager.StateChanged` |
+
+---
+
+## 24. Every script at a glance
+
+| Script | Folder | One job | Key methods |
+|---|---|---|---|
+| `GameManager` | Core | The referee: states, moves, score, goals | `ShowMenu`, `Play`, `StartLevel`, `UseMove`, `CollectGem`, `OnBoardSettled` |
+| `GameSettings` | Core | Saved player settings | `SoundOn`, `Changed` |
+| `GameInfo` | Core | Version number | `Version` |
+| `CameraFitter` | Core | Fits the board on any screen; background | `LateUpdate` |
+| `BoardManager` | Board | The board: build, swap, cascade, gravity, shuffle, hints | `BuildBoard`, `ClearBoard`, `TrySwap`, `SwapRoutine`, `ResolveMatchesRoutine`, `CollapseAndRefill`, `CellToWorld` |
+| `MatchFinder` | Board | Pure rules: find matches and possible moves | `FindMatchLines`, `CellsOf`, `TryFindPossibleMove` |
+| `MatchClearInfo` | Board | The "news report" sent with `MatchesCleared` | `ComboLevel` |
+| `Gem` | Tiles | One gem's looks and movement | `SlideTo`, `FallTo`, `Pop`, `UpdateFall`, `UpdateScale` |
+| `GemType` | Tiles | The gem types and their colours | `GemTypes.Random`, `GetColor` |
+| `GemSpriteFactory` | Tiles | Paints sprites with SDFs | `GetGemSprite`, `ShapeDistance`, `CreateVerticalGradient` |
+| `InputHandler` | Input | Pointer → "swap these two cells" | `Update`, `OnPress`, `OnDrag` |
+| `LevelConfig` | Levels | Level data: moves and goals | `CreateDefaultLevels` |
+| `GemShard` | Feel | Spinning, falling shard particles | `SpawnBurst`, `Update` |
+| `CameraShake` | Feel | Trauma-based screen shake | `AddTrauma`, `LateUpdate` |
+| `GameFeelBootstrap` | Feel | Adds missing sound/shake systems at startup | `AddMissingSystems` |
+| `SoundSynth` | Audio | Builds every sound from waves | `AddTone`, `Match`, `Win`, ... |
+| `SoundManager` | Audio | Plays sounds when events happen | `OnMatchesCleared`, `OnStateChanged`, `Play` |
+| `GameUI` | UI | HUD, bottom bar, end window; creates the title screen | `BuildHud`, `Refresh`, `RefreshEndPopup` |
+| `TitleScreen` | UI | The landing page | `Create`, `Build`, `Show`, `Hide`, `Update` |
+| `UiKit` | UI | UI building blocks, colours, font, sprites | `Panel`, `Label`, `TextButton`, `IconButton`, `Sprite` |
+| `UiSpring` | UI | Spring-based scale wobble | `Kick`, `Target` |
+| `ButtonJuice` | UI | Squash/boing on buttons; click event | `OnPointerDown`, `OnPointerUp` |
+| `UiPopIn` | UI | Pop-in animation when shown | `Configure`, `OnEnable` |
+| `Easing` | UI | Easing curves | `SmoothStep`, `EaseOutCubic`, `EaseOutBack` |
+| `ComboCallout` | UI | "Good!" … "Spectacular!" | `Show` |
+| `GemKingdomSetup` | Editor | Editor menu: rebuild the scene | — |
+
+---
+
+## 25. Glossary
+
+| Word | Meaning |
+|---|---|
+| **Anchor** | The point on a parent (0..1) that a UI element sticks to |
+| **Anti-aliasing** | Softening jagged edges by fading the edge pixels |
+| **AudioClip / AudioSource** | A sound / a "speaker" component that plays one |
+| **Cascade** | Falling gems making new matches on their own |
+| **Canvas** | The surface all UI is drawn on |
+| **CanvasGroup** | A component that fades or disables a whole branch of UI |
+| **Component** | A piece of behaviour attached to a GameObject |
+| **Coroutine** | A method that can pause (`yield return`) and continue later |
+| **Damping** | Friction that makes a wobble or spring settle |
+| **Delta time** | Seconds since the last frame; multiply movement by it |
+| **Easing** | A curve that makes movement speed up or slow down naturally |
+| **Envelope** | How a sound's volume changes over time |
+| **Euler integration** | Updating velocity from acceleration, then position from velocity, each frame |
+| **Event** | A message that any number of listeners can subscribe to |
+| **Finite-state machine** | Something that is always in one of a fixed set of states |
+| **Frame** | One picture of the game; the loop runs once per frame |
+| **GameObject** | A thing in a scene; holds components |
+| **Hooke's law** | Spring force grows with how far it's stretched |
+| **Juice** | Extra feedback (effects, sound, bounce) that makes actions feel good |
+| **9-slice** | Cutting an image into 9 parts so it stretches without distorting corners |
+| **MonoBehaviour** | The base class for scripts you attach to GameObjects |
+| **Observer pattern** | Announcing events instead of calling listeners directly |
+| **Orthographic** | A camera without perspective; the usual choice for 2D |
+| **Parallax** | Faking depth: far things move slower (and look fainter) |
+| **Particle** | A small, short-lived visual (spark, shard) moved by simple physics |
+| **Perlin noise** | Smooth, natural-looking randomness |
+| **PlayerPrefs** | Unity's simple saved key-value storage |
+| **Prefab** | A saved, reusable GameObject template |
+| **RectTransform** | The Transform used by UI elements |
+| **Restitution** | How much speed survives a bounce (bounciness) |
+| **Sample / sample rate** | One number in a digital sound / how many per second |
+| **SDF (signed distance function)** | A function giving the distance to a shape's edge; negative inside |
+| **`[SerializeField]`** | Show a private field in the Inspector and save it |
+| **Sprite** | A 2D image ready to draw in the world or UI |
+| **Squash and stretch** | Deforming an object to show speed and impact |
+| **Trauma** | A 0..1 value driving screen-shake strength |
+| **Transform** | Position, rotation and scale of a GameObject |
+| **World space** | The shared coordinate system of the scene |
+
+---
+
+## 26. What next?
+
+- **Practise:** each milestone's notes end with exercises. Start with [Milestone 1's](milestones/M1-gem-juice.md).
+- **Track it:** when you can explain a chapter in your own words, mark its topics in [LEARNING.md](../LEARNING.md): 🛠️ once you've changed the code yourself, ✅ once you could rebuild it from scratch.
+- **Experiment safely:** change Inspector values in Play mode. Nothing you do there is saved.
+- **Break things on purpose:** comment out a line (say, `fallSpeed += gravity * dt;`) and predict what will happen before pressing Play. Being able to predict the result is the best test of understanding.
+- **Plan ahead:** [ROADMAP.md](../ROADMAP.md) lists what comes next and which concepts each milestone teaches.
+
+*This guide is updated whenever the game changes. If something here doesn't match the code, the code is right. Please point it out so the guide gets fixed.*

@@ -121,13 +121,7 @@ namespace GemKingdom
         /// Goes from 0 to 1 but overshoots to about 1.1 first. A standard formula from the
         /// "easing functions" family (easings.net has graphs of all of them).
         /// </summary>
-        static float EaseOutBack(float t)
-        {
-            const float c1 = 1.70158f; // how far it overshoots
-            const float c3 = c1 + 1f;
-            float u = t - 1f;
-            return 1f + c3 * u * u * u + c1 * u * u;
-        }
+        static float EaseOutBack(float t) => Easing.EaseOutBack(t);
 
         void SetAlpha(float alpha)
         {
