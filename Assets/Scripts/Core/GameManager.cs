@@ -30,6 +30,9 @@ namespace GemKingdom
         /// <summary>Raised whenever anything the UI shows has changed.</summary>
         public event Action Changed;
 
+        /// <summary>Raised when a level starts (Playing), is won (Won) or is lost (Lost).</summary>
+        public event Action<GameState> StateChanged;
+
         public GameState State { get; private set; }
         public int CurrentLevelIndex { get; private set; }
         public LevelConfig CurrentLevel => levels[CurrentLevelIndex];
@@ -63,6 +66,7 @@ namespace GemKingdom
 
             board.BuildBoard();
             Changed?.Invoke();
+            StateChanged?.Invoke(State);
         }
 
         public void RestartLevel() => StartLevel(CurrentLevelIndex);
@@ -102,11 +106,13 @@ namespace GemKingdom
                 Score += MoveBonus;
                 State = GameState.Won;
                 Changed?.Invoke();
+                StateChanged?.Invoke(State);
             }
             else if (MovesLeft <= 0)
             {
                 State = GameState.Lost;
                 Changed?.Invoke();
+                StateChanged?.Invoke(State);
             }
         }
 

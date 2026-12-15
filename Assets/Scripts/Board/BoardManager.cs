@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,6 +17,10 @@ namespace GemKingdom
     ///   3. match!     -> remove matched gems, let gems above fall, spawn new ones at the top
     ///   4. new matches formed by falling gems (cascades)? -> repeat step 3
     ///   5. no possible moves left? -> shuffle the board
+    ///
+    /// The board also ANNOUNCES what happens through C# events (SwapStarted, MatchesCleared...).
+    /// It doesn't know or care who listens: sounds, screen shake and combo text all react
+    /// to these events in their own scripts.
     /// </summary>
     public class BoardManager : MonoBehaviour
     {
@@ -33,11 +38,22 @@ namespace GemKingdom
         [Header("Timing (seconds)")]
         [SerializeField] float swapDuration = 0.15f;
         [SerializeField] float popDelay = 0.2f;
-        [SerializeField] float fallTimePerCell = 0.12f;
         [SerializeField] float hintDelay = 5f;
+
+        [Header("Gravity")]
+        [Tooltip("How fast falling gems speed up, in cells per second squared.")]
+        [SerializeField] float gravity = 110f;
+        [Tooltip("How much speed a gem keeps when it bounces (0 = no bounce, 1 = bounces forever).")]
+        [SerializeField, Range(0f, 0.6f)] float bounciness = 0.25f;
+        [Tooltip("The highest a landing gem may bounce, in cells.")]
+        [SerializeField, Range(0f, 0.3f)] float maxBounceHeight = 0.12f;
 
         [Header("Scoring")]
         [SerializeField] int pointsPerGem = 10;
+        [Tooltip("Extra points for each line of exactly 4 gems.")]
+        [SerializeField] int bonusForLineOf4 = 60;
+        [Tooltip("Extra points for each line of 5 or more gems.")]
+        [SerializeField] int bonusForLineOf5 = 150;
 
         [Header("References")]
         [SerializeField] GameManager gameManager;
@@ -48,6 +64,17 @@ namespace GemKingdom
         float idleTimer;
         Gem hintGemA;
         Gem hintGemB;
+
+        // ---- Events: other scripts subscribe to these to react (sounds, shake, combo text).
+
+        /// <summary>The player swapped two gems (it might still turn out not to match).</summary>
+        public event Action SwapStarted;
+        /// <summary>The swap made no match, so the gems are swapping back.</summary>
+        public event Action SwapRejected;
+        /// <summary>Matched gems were just cleared. Fires once per cascade step.</summary>
+        public event Action<MatchClearInfo> MatchesCleared;
+        /// <summary>The board had no possible moves and was reshuffled.</summary>
+        public event Action BoardShuffled;
 
         public int Width => width;
         public int Height => height;
@@ -155,9 +182,8 @@ namespace GemKingdom
             grid[x, y] = gem;
 
             Vector3 target = CellToWorld(x, y);
-            float distance = Vector3.Distance(spawnPosition, target) / cellSize;
-            if (distance > 0.01f)
-                gem.MoveTo(target, FallDuration(distance), accelerate: true);
+            if (Vector3.Distance(spawnPosition, target) > 0.01f)
+                DropGem(gem, target);
 
             return gem;
         }
@@ -243,12 +269,14 @@ namespace GemKingdom
             ClearHint();
 
             SwapGems(a, b);
+            SwapStarted?.Invoke();
             yield return WaitForGemsToSettle();
 
-            HashSet<Vector2Int> matches = MatchFinder.FindMatches(GetTypeGrid());
+            List<MatchLine> matches = MatchFinder.FindMatchLines(GetTypeGrid());
             if (matches.Count == 0)
             {
                 // Not a valid move: swap back. This doesn't cost a move.
+                SwapRejected?.Invoke();
                 SwapGems(a, b);
                 yield return WaitForGemsToSettle();
                 isBusy = false;
@@ -276,23 +304,27 @@ namespace GemKingdom
             gemA.GridPosition = b;
             gemB.GridPosition = a;
 
-            gemA.MoveTo(CellToWorld(b.x, b.y), swapDuration, accelerate: false);
-            gemB.MoveTo(CellToWorld(a.x, a.y), swapDuration, accelerate: false);
+            gemA.SlideTo(CellToWorld(b.x, b.y), swapDuration);
+            gemB.SlideTo(CellToWorld(a.x, a.y), swapDuration);
         }
 
         // ------------------------------------------------------------------ matching, gravity, refill
 
-        IEnumerator ResolveMatchesRoutine(HashSet<Vector2Int> matches)
+        IEnumerator ResolveMatchesRoutine(List<MatchLine> lines)
         {
             int cascade = 0;
 
-            while (matches.Count > 0)
+            while (lines.Count > 0)
             {
                 cascade++;
+                HashSet<Vector2Int> cells = MatchFinder.CellsOf(lines);
 
                 // 1. Remove matched gems (and tell the GameManager what was collected).
-                foreach (Vector2Int cell in matches)
+                Vector3 center = Vector3.zero;
+                foreach (Vector2Int cell in cells)
                 {
+                    center += CellToWorld(cell.x, cell.y);
+
                     Gem gem = grid[cell.x, cell.y];
                     if (gem == null)
                         continue;
@@ -301,18 +333,47 @@ namespace GemKingdom
                     gem.Pop();
                     grid[cell.x, cell.y] = null;
                 }
+                center /= cells.Count;
 
-                // Chain reactions ("cascades") are worth more points.
-                gameManager.AddScore(matches.Count * pointsPerGem * cascade);
+                // 2. Score it, then announce it so sounds, shake and combo text can react.
+                int points = ScoreFor(lines, cells.Count, cascade);
+                gameManager.AddScore(points);
+                MatchesCleared?.Invoke(new MatchClearInfo(cascade, cells.Count, LongestLine(lines), points, center));
                 yield return new WaitForSeconds(popDelay);
 
-                // 2. Gravity + refill.
+                // 3. Gravity + refill.
                 CollapseAndRefill();
                 yield return WaitForGemsToSettle();
 
-                // 3. Did the falling gems create new matches?
-                matches = MatchFinder.FindMatches(GetTypeGrid());
+                // 4. Did the falling gems create new matches?
+                lines = MatchFinder.FindMatchLines(GetTypeGrid());
             }
+        }
+
+        /// <summary>
+        /// Points for one cascade step: every gem is worth pointsPerGem, lines of 4 and 5
+        /// earn a bonus, and the whole lot is multiplied by the cascade number, so chain
+        /// reactions are worth more and more.
+        /// </summary>
+        int ScoreFor(List<MatchLine> lines, int gemCount, int cascade)
+        {
+            int points = gemCount * pointsPerGem;
+            foreach (MatchLine line in lines)
+            {
+                if (line.Length >= 5)
+                    points += bonusForLineOf5;
+                else if (line.Length == 4)
+                    points += bonusForLineOf4;
+            }
+            return points * cascade;
+        }
+
+        static int LongestLine(List<MatchLine> lines)
+        {
+            int longest = 0;
+            foreach (MatchLine line in lines)
+                longest = Mathf.Max(longest, line.Length);
+            return longest;
         }
 
         /// <summary>
@@ -336,7 +397,7 @@ namespace GemKingdom
                         grid[x, writeY] = gem;
                         grid[x, y] = null;
                         gem.GridPosition = new Vector2Int(x, writeY);
-                        gem.MoveTo(CellToWorld(x, writeY), FallDuration(y - writeY), accelerate: true);
+                        DropGem(gem, CellToWorld(x, writeY));
                     }
                     writeY++;
                 }
@@ -352,10 +413,13 @@ namespace GemKingdom
             }
         }
 
-        float FallDuration(float cells)
+        /// <summary>
+        /// Let a gem fall to a position under gravity. The Inspector values are in "cells",
+        /// so multiply by cellSize to get world units (then a bigger board still feels the same).
+        /// </summary>
+        void DropGem(Gem gem, Vector3 target)
         {
-            // Square root so long falls feel faster, like real gravity.
-            return Mathf.Sqrt(Mathf.Max(cells, 0.1f)) * fallTimePerCell;
+            gem.FallTo(target, gravity * cellSize, bounciness, maxBounceHeight * cellSize);
         }
 
         /// <summary>If no swap can make a match, throw the gems away and deal a new board.</summary>
@@ -365,9 +429,10 @@ namespace GemKingdom
                 yield break;
 
             Debug.Log("No possible moves left - shuffling the board.");
+            BoardShuffled?.Invoke();
             foreach (Gem gem in grid)
                 if (gem != null)
-                    gem.Pop();
+                    gem.Pop(shatter: false);
             grid = new Gem[width, height];
             yield return new WaitForSeconds(0.4f);
 

@@ -21,6 +21,7 @@ namespace GemKingdom
 
         static readonly Dictionary<GemType, Sprite> gemSprites = new Dictionary<GemType, Sprite>();
         static Sprite roundedSquare;
+        static Sprite shard;
 
         /// <summary>Returns (and caches) the sprite for a gem type.</summary>
         public static Sprite GetGemSprite(GemType type)
@@ -44,6 +45,20 @@ namespace GemKingdom
                 if (roundedSquare == null)
                     roundedSquare = CreateRoundedSquare(64, 16);
                 return roundedSquare;
+            }
+        }
+
+        /// <summary>
+        /// A small white triangle used for the shards a gem breaks into. It's white so each
+        /// shard can be tinted to its gem's colour with SpriteRenderer.color.
+        /// </summary>
+        public static Sprite Shard
+        {
+            get
+            {
+                if (shard == null)
+                    shard = CreateShard(32);
+                return shard;
             }
         }
 
@@ -185,6 +200,47 @@ namespace GemKingdom
             Vector2 ba = innerRatio * new Vector2(-k1.y, k1.x) - new Vector2(0f, 1f);
             float h = Mathf.Clamp(Vector2.Dot(p, ba) / Vector2.Dot(ba, ba), 0f, radius);
             return (p - ba * h).magnitude * Mathf.Sign(p.y * ba.x - p.x * ba.y);
+        }
+
+        static float TriangleDistance(Vector2 p, float radius)
+        {
+            const float k = 1.7320508f; // √3
+            p.x = Mathf.Abs(p.x) - radius;
+            p.y += radius / k;
+            if (p.x + k * p.y > 0f)
+                p = new Vector2(p.x - k * p.y, -k * p.x - p.y) / 2f;
+            p.x -= Mathf.Clamp(p.x, -2f * radius, 0f);
+            return -p.magnitude * Mathf.Sign(p.y);
+        }
+
+        // ------------------------------------------------------------------ shard
+
+        static Sprite CreateShard(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            float pixelSize = 2f / size;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2((x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f);
+                    float distance = TriangleDistance(p, 0.75f);
+                    float alpha = Mathf.Clamp01(0.5f - distance / pixelSize);
+
+                    // Brighter towards the top so the shard looks a little faceted.
+                    float shade = Mathf.Lerp(0.75f, 1f, Mathf.Clamp01(p.y * 0.5f + 0.5f));
+                    pixels[y * size + x] = new Color(shade, shade, shade, alpha);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         // ------------------------------------------------------------------ rounded square

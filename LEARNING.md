@@ -21,15 +21,15 @@ This file tracks my progress on the [roadmap.sh Game Developer roadmap](https://
 
 | Area | Topics | 📖 | 🛠️ | ✅ |
 |---|:---:|:---:|:---:|:---:|
-| Game Mathematics | 17 | 10 | 0 | 0 |
-| Game Physics | 11 | 2 | 0 | 0 |
+| Game Mathematics | 17 | 13 | 0 | 0 |
+| Game Physics | 11 | 6 | 0 | 0 |
 | Collision Detection | 19 | 3 | 0 | 0 |
 | Game Engine & Languages | 9 | 2 | 0 | 0 |
 | Computer Graphics | 35 | 7 | 0 | 0 |
 | Graphics API | 9 | 1 | 0 | 0 |
 | Game AI | 16 | 2 | 0 | 0 |
 | Advanced Rendering | 9 | 0 | 0 | 0 |
-| **Total** | **125** | **27** | **0** | **0** |
+| **Total** | **125** | **34** | **0** | **0** |
 
 ---
 
@@ -57,15 +57,15 @@ Everything in this repo is client-side: the game runs entirely on the player's d
 | Projection | 📖 | `InputHandler` turns a screen tap into a world point with `ScreenToWorldPoint` |
 | Orthographic | 📖 | The 2D camera is orthographic; `CameraFitter` sizes it to fit the board |
 | Perspective | 🧪 | Try a 3D scene, or a perspective "kingdom map" camera later |
-| Orientation | ⬜ | **Practise:** make gems spin as they pop |
-| Quaternion | ⬜ | **Practise:** use `Quaternion.Euler` / `Quaternion.Slerp` for that spin |
-| Euler Angle | ⬜ | Compare Euler angles vs quaternions while building the spin |
+| Orientation | 📖 | Shards spin and the camera tilts while shaking (`GemShard.Update`, `CameraShake.LateUpdate`) |
+| Quaternion | 📖 | `transform.rotation *= Quaternion.Euler(...)` combines rotations to spin shards (`GemShard.Update`). **Practise:** M1 exercise 2 (spinning pop) |
+| Euler Angle | 📖 | `Quaternion.Euler(0, 0, angle)` turns degrees into a rotation (`GemShard`, `CameraShake`, `ComboCallout`) |
 
 ### Curves
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Curve | 📖 | Easing curves for gem movement: `t*t` makes falling gems speed up (`Gem.UpdateMovement`) |
+| Curve | 📖 | Easing curves: smoothstep for swaps (`Gem.UpdateSlide`), ease-out-back overshoot for callouts (`ComboCallout.EaseOutBack`) |
 | Hermite | 📖 | The swap animation's smoothstep `t*t*(3-2t)` **is** a cubic Hermite curve |
 | Bezier | ⬜ | **Practise:** matched gems fly to the goal counter along a Bezier arc |
 | Spline | ⬜ | **Practise:** a path linking level nodes on a kingdom map |
@@ -77,17 +77,17 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Linear Velocity | 📖 | Falling gems move at a set speed between cells |
-| Acceleration | 📖 | The `t*t` fall curve imitates gravity |
-| Force | ⬜ | **Practise:** real gravity: `velocity += gravity * dt; position += velocity * dt` |
-| Restitution | ⬜ | **Practise:** gems bounce a little when they land (bounciness factor) |
+| Linear Velocity | 📖 | Falling gems have a real speed (`Gem.fallSpeed`), and shards fly with a velocity vector (`GemShard.velocity`) |
+| Acceleration | 📖 | Gravity speeds falling gems up every frame: `fallSpeed += gravity * dt` (`Gem.UpdateFall`) |
+| Force | 📖 | Gravity and air drag act on gems and shards (`Gem.UpdateFall`, `GemShard.Update`) |
+| Restitution | 📖 | Gems bounce when they land: `bounceSpeed = impactSpeed * bounciness` (`Gem.UpdateFall`). **Practise:** M1 exercise 3 (bouncy shards) |
 | Friction | ⬜ | **Practise:** a swipeable level map that slides and slows down |
-| Angular Velocity | ⬜ | **Practise:** shards spin when a gem shatters |
+| Angular Velocity | 📖 | Shards spin at a random degrees-per-second that slows with drag (`GemShard.Update`) |
 | Center of Mass | 🧪 | Physics sandbox with `Rigidbody2D` |
 | Moment of Inertia | 🧪 | Physics sandbox |
 | Joints | 🧪 | `HingeJoint2D`: a swinging castle sign, maybe on the kingdom screen |
 | Buoyancy | 🧪 | A water level with floating objects |
-| Dynamics | ⬜ | Rigid-body motion overall: covered by the items above |
+| Dynamics | 📖 | Forces → velocity → position, every frame (Euler integration) in `Gem.UpdateFall` and `GemShard.Update` |
 
 ### Collision Detection
 
@@ -127,7 +127,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Sampling | 📖 | Its anti-aliased edges: alpha fades over one pixel at the shape's edge |
 | Color | 📖 | Gem shading = `Color.Lerp` between dark, base, light and gloss |
 | Texture | 📖 | Gems and the background are `Texture2D` objects created in code |
-| Computer Animation | 📖 | Squash on landing, pop, wobble hints, selection pulse (`Gem.cs`) |
+| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`) |
 | Visual Perception | 📖 | Every gem has a different shape **and** colour (colour-blind friendly) |
 | Shader | ⬜ | **Practise:** move the SDF gem drawing into a Shader Graph / HLSL shader |
 | Graphics Pipeline | ⬜ | Learn how URP's 2D Renderer draws a frame (Frame Debugger window) |
@@ -188,7 +188,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Board Game | 📖 | Match-3 **is** a board game: `MatchFinder.TryFindPossibleMove` searches every swap |
+| Board Game | 📖 | Match-3 **is** a board game: `MatchFinder.FindMatchLines` finds every line and its length, and `TryFindPossibleMove` searches every swap |
 | Minimax | 🧪 | Two-player only: try tic-tac-toe |
 | AB Pruning | 🧪 | Comes with minimax |
 | MCTS | ⬜ | **Practise:** an auto-play bot that plays each level 1,000 times to measure difficulty (real match-3 studios do this) |
@@ -235,4 +235,5 @@ Newest first. Add a line whenever you learn something.
 
 | Date | What I learned / built | Roadmap topics |
 |---|---|---|
+| 2026-12-15 | **Milestone 1: Gem Juice.** Real gravity and bounce, shattering shards, screen shake, combo callouts, generated sounds, 4/5-line bonus ([notes](docs/milestones/M1-gem-juice.md)) | Force, Acceleration, Linear Velocity, Restitution, Dynamics, Angular Velocity, Quaternion, Euler Angle, Orientation, Computer Animation, Curve |
 | 2026-12-14 | Set up the Gem Kingdom v0.1 prototype and started this tracker | Unity, C#, Client Side |

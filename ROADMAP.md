@@ -30,21 +30,23 @@ Every feature should strengthen at least one of these:
 
 ---
 
-## ⬜ Milestone 1: Gem Juice (v0.2)
+## ✅ Milestone 1: Gem Juice (v0.2) - **Done**
 
 > 🎮 **Why it's fun:** Game feel is the #1 reason people keep playing a match-3. The same mechanics feel twice as good with great feedback.
 
-- [ ] Real gravity: gems accelerate as they fall (`velocity += gravity * dt`)
-- [ ] Landing bounce: gems bounce a little when they land
-- [ ] Gems shatter into spinning shards when matched
-- [ ] Screen shake on big cascades (gets stronger with each cascade step)
-- [ ] Combo callouts: "Good!", "Great!", "Amazing!", "Spectacular!" as cascades grow
-- [ ] Sound effects: swap, invalid swap, match, cascade (pitch rises with each step), win, lose
-- [ ] Bonus points for matches of 4+
+- [x] Real gravity: gems accelerate as they fall (`velocity += gravity * dt`)
+- [x] Landing bounce: gems bounce a little when they land
+- [x] Gems shatter into spinning shards when matched
+- [x] Screen shake on big cascades (gets stronger with each cascade step)
+- [x] Combo callouts: "Good!", "Great!", "Amazing!", "Spectacular!" as cascades grow
+- [x] Sound effects: swap, invalid swap, match, cascade (pitch rises with each step), win, lose
+- [x] Bonus points for matches of 4+
 
 🎓 **Roadmap topics:** Force, Acceleration, Restitution, Angular Velocity, Quaternion, Euler Angle, Computer Animation
 
 🏁 **Done when:** a 3-cascade combo *feels* exciting without any UI changes.
+
+📝 **What changed and why:** [docs/milestones/M1-gem-juice.md](docs/milestones/M1-gem-juice.md)
 
 ---
 
@@ -201,4 +203,4 @@ Every feature should strengthen at least one of these:
 4. **Test** it in Play mode and on the phone aspect ratio.
 5. **Track:** tick the task here, update [LEARNING.md](LEARNING.md), and add a learning log entry.
 6. **Commit** and push.
-7. **Finish a milestone:** add a [CHANGELOG.md](CHANGELOG.md) entry, tag the release (e.g. `v0.2`), and capture new screenshots.
+7. **Finish a milestone:** write its notes in [docs/milestones/](docs/milestones/) (what changed, why, concepts, exercises), add a [CHANGELOG.md](CHANGELOG.md) entry, tag the release (e.g. `v0.2`), and capture new screenshots.

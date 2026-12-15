@@ -9,7 +9,7 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 ![Unity](https://img.shields.io/badge/Unity-6000.7.0f1-black?logo=unity)
 ![C#](https://img.shields.io/badge/C%23-.NET-512BD4?logo=csharp&logoColor=white)
 ![Render Pipeline](https://img.shields.io/badge/URP-2D-blue)
-![Status](https://img.shields.io/badge/status-prototype%20v0.1-orange)
+![Status](https://img.shields.io/badge/status-prototype%20v0.2-orange)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 <img src="Screenshots/pc-start.png" alt="Gem Kingdom gameplay on PC" width="720">
@@ -18,7 +18,7 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 
 ---
 
-## ✨ Features (v0.1, the playable prototype)
+## ✨ Features (v0.2)
 
 - **8×8 board** with 5 gem types: Ruby, Sapphire, Emerald, Topaz and Amethyst
 - **Swap & match**: click two neighbouring gems or drag one onto another
@@ -27,13 +27,18 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 - **3 handcrafted levels** with win and lose screens, plus bonus points for leftover moves
 - **Smart board**: shuffles itself when no moves are left, and shows a hint after 5 seconds without a move
 - **Responsive layout** that fits both landscape PC screens and portrait phone screens
-- **No art files needed yet**: every gem sprite is drawn in code
+- **Juicy game feel**: real gravity with bouncy landings, gems that shatter into spinning shards, screen shake on combos, and "Good!" / "Great!" / "Amazing!" / "Spectacular!" callouts
+- **Bonus points** for lines of 4 and 5
+- **Sound effects** generated in code: chimes rise in pitch with every cascade step
+- **No art or audio files needed yet**: every gem sprite and every sound is made in code
 
 ## 📸 Screenshots
 
-| PC | Phone | Level complete |
-|:---:|:---:|:---:|
-| <img src="Screenshots/pc-start.png" width="320"> | <img src="Screenshots/phone-playing.png" width="160"> | <img src="Screenshots/pc-level-complete.png" width="320"> |
+| Combos & shattering gems | Level complete |
+|:---:|:---:|
+| <img src="Screenshots/pc-combo.png" width="400"> | <img src="Screenshots/pc-level-complete.png" width="400"> |
+| **PC** | **Phone** |
+| <img src="Screenshots/pc-start.png" width="400"> | <img src="Screenshots/phone-playing.png" width="200"> |
 
 ---
 
@@ -73,10 +78,12 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 
 ```
 Branding/                       logo (logo.png 2000×1200 transparent, logo.svg editable source)
+docs/milestones/                what changed in each milestone and why (beginner-friendly notes)
 Screenshots/                    images used in this README
 Assets/
 ├── Scenes/Game.unity           the only scene: camera, Global Light 2D, GameManager, Board, GameUI
 ├── Settings/                   URP settings (UniversalRP.asset + Renderer2D.asset)
+├── Resources/Fonts/            Lilita One, the logo font used by the UI
 ├── Editor/GemKingdomSetup.cs   editor helper (menu "Gem Kingdom"), not part of the game build
 └── Scripts/
     ├── Core/
@@ -84,14 +91,24 @@ Assets/
     │   └── CameraFitter.cs     fits the board on any screen size and draws the background
     ├── Board/
     │   ├── BoardManager.cs     the board: build, swap, clear, gravity, refill, shuffle, hints
-    │   └── MatchFinder.cs      pure logic: "where are the 3-in-a-rows?"
+    │   ├── MatchFinder.cs      pure logic: "where are the 3-in-a-rows, and how long are they?"
+    │   └── MatchClearInfo.cs   the "news report" sent out when gems are cleared
+    ├── Feel/
+    │   ├── GemShard.cs         flying, spinning shards when a gem shatters
+    │   ├── CameraShake.cs      trauma-based screen shake on combos
+    │   └── GameFeelBootstrap.cs adds the sound and shake systems at startup
+    ├── Audio/
+    │   ├── SoundSynth.cs       makes every sound effect with maths (no audio files)
+    │   └── SoundManager.cs     plays sounds when board and game events happen
     ├── Tiles/
     │   ├── GemType.cs          the gem types and their colours
-    │   ├── Gem.cs              one gem's visuals and animations (move, select, pop)
+    │   ├── Gem.cs              one gem's visuals and animations (slide, fall + bounce, select, pop)
     │   └── GemSpriteFactory.cs draws the gem shapes in code
     ├── Input/InputHandler.cs   mouse/touch → "swap these two cells"
     ├── Levels/LevelConfig.cs   level data: moves and goals ("collect 20 Ruby")
-    └── UI/GameUI.cs            top bar, restart button, win/lose popup
+    └── UI/
+        ├── GameUI.cs           top bar, restart button, win/lose popup
+        └── ComboCallout.cs     the bouncy "Great!" words
 ```
 
 ## 🧠 How It Works
@@ -100,10 +117,12 @@ Assets/
 
 ```
  InputHandler ──"swap A and B"──▶ BoardManager ──uses──▶ MatchFinder (pure logic)
-                                     │
+                                     │        │
+                                     │        └─ events (SwapStarted, MatchesCleared...) ──▶ SoundManager,
+                                     │                                                       CameraShake, GameUI
                                      │ UseMove / CollectGem / AddScore / OnBoardSettled
                                      ▼
-                                 GameManager ──"Changed" event──▶ GameUI (redraws)
+                                 GameManager ──"Changed" / "StateChanged" events──▶ GameUI, SoundManager
 ```
 
 Each script has one job, so when something breaks you know which file to look in.
@@ -136,8 +155,9 @@ Select an object in the **Hierarchy** and edit it in the **Inspector**:
 | Object | What you can change |
 |---|---|
 | **GameManager** | `Levels` (add levels, change moves and goals), `Bonus Points Per Move Left` |
-| **Board** | Board width/height, gem size, cell colours, animation speeds, hint delay, points per gem |
-| **Main Camera** | Padding around the board, background colours |
+| **Board** | Board width/height, gem size, cell colours, animation speeds, hint delay, gravity and bounciness, points per gem and 4/5-line bonuses |
+| **Main Camera** | Padding around the board, background colours, screen shake intensity (0 = off) |
+| **SoundManager** | Volume, mute |
 
 > ⚠️ Changes made **while in Play mode are lost** when you stop. Edit when not playing.
 
@@ -152,7 +172,7 @@ The full plan, with tasks, design goals and what each milestone teaches, is in [
 | Milestone | Version | Focus | Status |
 |---|:---:|---|:---:|
 | 0. Playable Prototype | v0.1 | Board, matching, cascades, goals, 3 levels | ✅ |
-| 1. Gem Juice | v0.2 | Gravity, bounce, shatter effects, combos, sound | ⬜ |
+| 1. Gem Juice | v0.2 | Gravity, bounce, shatter effects, combos, sound | ✅ |
 | 2. Goal Fly-in & Board Polish | v0.3 | Gems fly to goals, score popups, board mask | ⬜ |
 | 3. Boosters | v0.4 | Rockets, bombs, rainbow gems, booster combos | ⬜ |
 | 4. Levels, Stars & Obstacles | v0.5 | 20 levels, 3-star ratings, ice/stone/chains, saving | ⬜ |
@@ -168,17 +188,15 @@ This project is also how I'm learning game development. [**LEARNING.md**](LEARNI
 
 ## 📝 Practice Exercises
 
-These are learning exercises, roughly from easiest to hardest:
+Each milestone's notes in [docs/milestones/](docs/milestones/) end with hands-on exercises tied to the [learning roadmap](LEARNING.md). Start with [Milestone 1's exercises](docs/milestones/M1-gem-juice.md) (spinning pops, bouncy shards, a landing sound...).
+
+Some general warm-ups, roughly from easiest to hardest:
 
 1. Make Level 1 easier: 30 moves instead of 25 (Inspector only).
 2. Add a Level 4 in the Inspector with your own goals.
 3. Change a gem colour in `GemType.cs` → `GetColor`.
 4. Make the board 9×9 (Inspector on **Board**). Does everything still work?
-5. Give bonus points for matches of 4+ (hint: `ResolveMatchesRoutine` in `BoardManager`).
-6. Add a sound when gems pop (`AudioSource.PlayOneShot` in `Gem.Pop`).
-7. Turn the Gem into a **Prefab** with a real sprite instead of the code-drawn one.
-8. **Boosters:** when a match of 4 happens, spawn a "rocket" that clears a row.
-   Start by teaching `MatchFinder` to report the *length* of each match, not just the cells.
+5. Turn the Gem into a **Prefab** with a real sprite instead of the code-drawn one.
 
 ---
 

@@ -12,13 +12,14 @@ namespace GemKingdom
     public static class MatchFinder
     {
         /// <summary>
-        /// Finds every cell that is part of a horizontal or vertical line of 3+ equal gems.
+        /// Finds every straight line of 3+ equal gems, and how long each line is.
+        /// An L or T shape shows up as two lines that share a corner cell.
         /// </summary>
-        public static HashSet<Vector2Int> FindMatches(GemType[,] grid)
+        public static List<MatchLine> FindMatchLines(GemType[,] grid)
         {
             int width = grid.GetLength(0);
             int height = grid.GetLength(1);
-            var matched = new HashSet<Vector2Int>();
+            var lines = new List<MatchLine>();
 
             // Horizontal lines: walk each row and measure "runs" of the same type.
             for (int y = 0; y < height; y++)
@@ -32,8 +33,7 @@ namespace GemKingdom
                         run++;
 
                     if (type != GemType.None && run >= 3)
-                        for (int i = 0; i < run; i++)
-                            matched.Add(new Vector2Int(x + i, y));
+                        lines.Add(new MatchLine(type, new Vector2Int(x, y), run, isHorizontal: true));
 
                     x += run;
                 }
@@ -51,14 +51,32 @@ namespace GemKingdom
                         run++;
 
                     if (type != GemType.None && run >= 3)
-                        for (int i = 0; i < run; i++)
-                            matched.Add(new Vector2Int(x, y + i));
+                        lines.Add(new MatchLine(type, new Vector2Int(x, y), run, isHorizontal: false));
 
                     y += run;
                 }
             }
 
-            return matched;
+            return lines;
+        }
+
+        /// <summary>
+        /// Every cell that is part of at least one match line. A HashSet stores each cell
+        /// once, so the corner of an L-shape isn't counted twice.
+        /// </summary>
+        public static HashSet<Vector2Int> CellsOf(List<MatchLine> lines)
+        {
+            var cells = new HashSet<Vector2Int>();
+            foreach (MatchLine line in lines)
+                for (int i = 0; i < line.Length; i++)
+                    cells.Add(line.CellAt(i));
+            return cells;
+        }
+
+        /// <summary>Finds every cell that is part of a horizontal or vertical line of 3+ equal gems.</summary>
+        public static HashSet<Vector2Int> FindMatches(GemType[,] grid)
+        {
+            return CellsOf(FindMatchLines(grid));
         }
 
         /// <summary>Is the gem at (x, y) part of a line of 3+?</summary>
@@ -133,6 +151,32 @@ namespace GemKingdom
             GemType temp = grid[x1, y1];
             grid[x1, y1] = grid[x2, y2];
             grid[x2, y2] = temp;
+        }
+    }
+
+    /// <summary>
+    /// One straight line of 3 or more equal gems. A "struct" is a small value type:
+    /// it's copied around like a number instead of being shared like a class.
+    /// </summary>
+    public readonly struct MatchLine
+    {
+        public readonly GemType Type;
+        public readonly Vector2Int Start;   // the bottom or left-most cell
+        public readonly int Length;         // 3, 4, 5...
+        public readonly bool IsHorizontal;
+
+        public MatchLine(GemType type, Vector2Int start, int length, bool isHorizontal)
+        {
+            Type = type;
+            Start = start;
+            Length = length;
+            IsHorizontal = isHorizontal;
+        }
+
+        /// <summary>The i-th cell of the line, counting from Start.</summary>
+        public Vector2Int CellAt(int i)
+        {
+            return IsHorizontal ? new Vector2Int(Start.x + i, Start.y) : new Vector2Int(Start.x, Start.y + i);
         }
     }
 }

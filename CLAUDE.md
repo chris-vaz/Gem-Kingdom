@@ -7,6 +7,8 @@ A personal side project: a Unity 6 (6000.7.0f1) match-3 game built to **learn ga
 Work follows the milestones in [ROADMAP.md](ROADMAP.md), **one task at a time**, using its "How we work" loop. The goal is a polished, genuinely engaging match-3 game, so check each feature against the design pillars.
 
 - Work on the current milestone (the first one that isn't done) unless the owner picks something else.
+- **Milestone notes:** while working on a milestone, keep `docs/milestones/M<n>-<name>.md` up to date for the owner. It covers what changed, why it was done that way, the game-dev concepts in plain language, which ROADMAP and LEARNING items can be ticked, and exercises that turn 📖 topics into 🛠️. Follow [M1-gem-juice.md](docs/milestones/M1-gem-juice.md) as the template.
+- **Verify in a real build:** Unity 6000.7.0f1 is installed. When the editor is closed, compile in batch mode and play-test with a temporary auto-play harness (build a Windows player, capture screenshots and logs). Delete the harness afterwards and never commit it. Revert unrelated asset re-serialization (e.g. `Assets/Settings/*.asset`) before committing.
 - When a task is finished, tick its checkbox. When a whole milestone is done, mark it ✅ in ROADMAP.md and in the README's roadmap table, add a CHANGELOG entry, and suggest tagging the version.
 - **Personal development requirements:** when the owner shares goals or requirements in chat, add them to the table in ROADMAP.md, linked to a milestone where one fits, and take them into account from then on.
 

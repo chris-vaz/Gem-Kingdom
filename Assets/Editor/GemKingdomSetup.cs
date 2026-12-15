@@ -68,6 +68,7 @@ namespace GemKingdom.EditorTools
             camera.backgroundColor = new Color(0.13f, 0.09f, 0.28f);
             cameraGo.AddComponent<AudioListener>();
             var cameraFitter = cameraGo.AddComponent<CameraFitter>();
+            var cameraShake = cameraGo.AddComponent<CameraShake>();
 
             // URP's 2D renderer lights sprites with 2D lights. One global light at full
             // brightness shows every sprite in its true colours.
@@ -84,13 +85,18 @@ namespace GemKingdom.EditorTools
             var input = boardGo.AddComponent<InputHandler>();
 
             var ui = new GameObject("GameUI").AddComponent<GameUI>();
+            var sound = new GameObject("SoundManager").AddComponent<SoundManager>();
 
             // Connect the references (the same as dragging objects into Inspector fields).
             SetReference(gameManager, "board", board);
             SetReference(board, "gameManager", gameManager);
             SetReference(input, "board", board);
             SetReference(ui, "gameManager", gameManager);
+            SetReference(ui, "board", board);
             SetReference(cameraFitter, "board", board);
+            SetReference(cameraShake, "board", board);
+            SetReference(sound, "board", board);
+            SetReference(sound, "gameManager", gameManager);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);

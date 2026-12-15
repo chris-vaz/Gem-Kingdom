@@ -11,6 +11,7 @@ namespace GemKingdom
     ///   - top bar: moves left, level goals, score
     ///   - bottom: restart button
     ///   - popup when the level is won or lost
+    ///   - combo callouts ("Great!") when the board reports a big moment
     ///
     /// The UI is created from code so the project works without any prefabs. Once you're
     /// comfortable with Unity's UI tools, a great exercise is to rebuild this as a prefab
@@ -28,6 +29,7 @@ namespace GemKingdom
         static readonly Color ButtonPurple = new Color(0.45f, 0.30f, 0.75f);
 
         [SerializeField] GameManager gameManager;
+        [SerializeField] BoardManager board;
 
         Font font;
         RectTransform canvasRoot;
@@ -44,19 +46,27 @@ namespace GemKingdom
         Button endPrimaryButton;
         Text endPrimaryLabel;
         Button endSecondaryButton;
+        ComboCallout comboCallout;
 
         void Awake()
         {
             if (gameManager == null)
                 gameManager = FindAnyObjectByType<GameManager>();
+            if (board == null)
+                board = FindAnyObjectByType<BoardManager>();
 
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            // The logo's font (Lilita One). Anything inside a folder called "Resources" can be
+            // loaded by name like this. If it's missing, fall back to Unity's built-in font.
+            font = Resources.Load<Font>("Fonts/LilitaOne-Regular");
+            if (font == null)
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font == null)
                 font = Font.CreateDynamicFontFromOSFont("Arial", 32);
 
             BuildCanvas();
             BuildHud();
             BuildRestartButton();
+            comboCallout = ComboCallout.Create(canvasRoot, font); // under the popup, so it never covers it
             BuildEndPopup();
             EnsureEventSystem();
         }
@@ -65,12 +75,21 @@ namespace GemKingdom
         {
             if (gameManager != null)
                 gameManager.Changed += Refresh;
+            if (board != null)
+                board.MatchesCleared += OnMatchesCleared;
         }
 
         void OnDisable()
         {
             if (gameManager != null)
                 gameManager.Changed -= Refresh;
+            if (board != null)
+                board.MatchesCleared -= OnMatchesCleared;
+        }
+
+        void OnMatchesCleared(MatchClearInfo info)
+        {
+            comboCallout.Show(info.ComboLevel);
         }
 
         // ---------------------------------------------------------------- refresh
