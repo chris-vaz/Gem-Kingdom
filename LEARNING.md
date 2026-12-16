@@ -127,7 +127,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Sampling | 📖 | Its anti-aliased edges: alpha fades over one pixel at the shape's edge |
 | Color | 📖 | Gem shading = `Color.Lerp` between dark, base, light and gloss |
 | Texture | 📖 | Gems and the background are `Texture2D` objects created in code. UI panels and buttons are PNG sprites with **9-slice** borders, so corners stay sharp at any size (`Assets/Resources/UI`, `UiKit.AddImage`) |
-| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`). Title screen: logo intro, bob and breathe, spinning light rays, twinkling sparkles (`TitleScreen.Update`) |
+| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`). Title screen: logo intro, bob and breathe, spinning light rays, twinkling sparkles (`TitleScreen.Update`). Intro popup goals pop in one after another (`GameUI.RefreshIntroPopup`). **Practise:** keyframe animation in Rive ([docs/RIVE.md](docs/RIVE.md), projects 1–3) |
 | Visual Perception | 📖 | Every gem has a different shape **and** colour (colour-blind friendly) |
 | Shader | ⬜ | **Practise:** move the SDF gem drawing into a Shader Graph / HLSL shader |
 | Graphics Pipeline | ⬜ | Learn how URP's 2D Renderer draws a frame (Frame Debugger window) |
@@ -177,8 +177,8 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| State Machine | 📖 | `GameManager.GameState` (Menu / Playing / Won / Lost) is a simple finite-state machine; the title screen shows itself only in `Menu`. **Practise:** turn the board's swap → resolve → refill flow into explicit states |
-| Decision Tree | ⬜ | **Practise:** a smarter hint: prefer moves that help the level goals |
+| State Machine | 📖 | `GameManager.GameState` (Menu / LevelIntro / Playing / Won / Lost) is a finite-state machine, with a diagram in the `GameManager` header comment. `LevelIntro` blocks input while the intro popup is up; `Lost → Playing` is the +5 moves second chance (`ContinueWithExtraMoves`). **Practise:** turn the board's swap → resolve → refill flow into explicit states; build a Rive state machine (RIVE.md project 2) |
+| Decision Tree | ⬜ | **Practise:** a smarter hint that prefers moves that help the level goals ([v0.2.2 exercise 6](docs/milestones/v0.2.2-endless-levels.md)) |
 | Behavior Tree | 🧪 | Fits enemies or NPCs better; maybe kingdom villagers later |
 | Fuzzy Logic | ⬜ | **Practise:** a "fairness" helper that quietly adjusts gem spawns when a player is stuck |
 | Markov System | ⬜ | **Practise:** gem spawn probabilities that depend on the previous gem |
@@ -188,10 +188,10 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Board Game | 📖 | Match-3 **is** a board game: `MatchFinder.FindMatchLines` finds every line and its length, and `TryFindPossibleMove` searches every swap |
+| Board Game | 📖 | Match-3 **is** a board game: `MatchFinder.FindMatchLines` finds every line and its length, and `TryFindPossibleMove` searches every swap. `BoardSimulator` replays the rules without graphics, and `LevelBot.Play` scores every valid swap and plays the best one (a greedy player) |
 | Minimax | 🧪 | Two-player only: try tic-tac-toe |
 | AB Pruning | 🧪 | Comes with minimax |
-| MCTS | ⬜ | **Practise:** an auto-play bot that plays each level 1,000 times to measure difficulty (real match-3 studios do this) |
+| MCTS | ⬜ | A greedy auto-play bot already measures every level's win rate (`LevelBot`, `Editor/LevelLab.cs`). **Practise:** make it look ahead ([v0.2.2 exercise 5](docs/milestones/v0.2.2-endless-levels.md)), then try real Monte Carlo Tree Search |
 
 ### Learning
 
@@ -205,7 +205,20 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 Physically-Based Rendering (microsurface scattering, translucency, conservation of energy, metallicity) and real-time ray tracing (DirectX RT, Vulkan RT, OptiX) are 3D topics. Learn them after Gem Kingdom, or in a 3D side project.
 
-## 9. Server Side ⬜
+## 9. Extra topics (not on the roadmap.sh chart)
+
+Topics that Gem Kingdom teaches but roadmap.sh doesn't list. They aren't counted in the Progress overview.
+
+| Topic | Status | In Gem Kingdom |
+|---|:---:|---|
+| Procedural generation | 📖 | Any level is built from its number (`LevelGenerator.Generate`) |
+| Seeded random numbers & determinism | 📖 | `SeededRandom` (SplitMix64): the same seed gives the same level everywhere; the Level Lab checks it |
+| Difficulty curves & pacing | 📖 | The 10-level sawtooth in `LevelGenerator.DifficultyFor`, with breather levels after hard ones |
+| Simulation-based balancing | 📖 | `LevelLab.SweepLevels`: 20,000 bot games tune the `Tightness` numbers to target win rates |
+| Retention design | 📖 | Intro popup, second chance, honest near-miss text, win streak ([docs/BIG-PICTURE.md](docs/BIG-PICTURE.md)) |
+| Rive animation | ⬜ | **Practise:** [docs/RIVE.md](docs/RIVE.md) projects 1–3, then the Milestone 2 level-complete celebration |
+
+## 10. Server Side ⬜
 
 The roadmap stops at this branch, but it fits the "Kingdom" part of the game: leaderboards, cloud saves and daily events (for example with Unity Gaming Services).
 
@@ -218,6 +231,7 @@ Topics are learned by building the milestones in [ROADMAP.md](ROADMAP.md). Each 
 | Milestone | Main topics |
 |---|---|
 | 1. Gem Juice | Force, Acceleration, Restitution, Angular Velocity, Quaternion, Euler Angle |
+| *v0.2.2 Endless Levels* | State Machine, Board Game, procedural generation, determinism, difficulty curves |
 | 2. Goal Fly-in & Board Polish | Bezier, Curve, Clipping, Stencil |
 | 3. Boosters | Intersection, Bounding Volume, State Machine |
 | 4. Levels, Stars & Obstacles | Unity ScriptableObjects, Spatial Partitioning |
@@ -235,6 +249,7 @@ Newest first. Add a line whenever you learn something.
 
 | Date | What I learned / built | Roadmap topics |
 |---|---|---|
+| 2026-12-16 | **Endless Levels (v0.2.2).** Seeded level generator with Easy/Medium/Hard/Super Hard on a sawtooth curve, a greedy bot + Level Lab that measured and tuned difficulty (first guess: Easy levels won 12% of the time!), level intro popup, +5 moves second chance, win streak, saved progress. Added 5 game-dev agent skills. Started learning Rive ([notes](docs/milestones/v0.2.2-endless-levels.md), [big picture](docs/BIG-PICTURE.md), [Rive guide](docs/RIVE.md)) | State Machine, Board Game, MCTS (groundwork), *extra:* procedural generation, determinism, difficulty curves, simulation |
 | 2026-12-15 | **Design upgrade (v0.2.1).** Title screen with the logo, a 9-sliced UI skin, springy buttons, pop-in end screen, sound toggle that is remembered ([guide](docs/GUIDE.md)) | Parallax, Force (springs), Curve, Texture, Computer Animation, State Machine |
 | 2026-12-15 | **Milestone 1: Gem Juice.** Real gravity and bounce, shattering shards, screen shake, combo callouts, generated sounds, 4/5-line bonus ([notes](docs/milestones/M1-gem-juice.md)) | Force, Acceleration, Linear Velocity, Restitution, Dynamics, Angular Velocity, Quaternion, Euler Angle, Orientation, Computer Animation, Curve |
 | 2026-12-14 | Set up the Gem Kingdom v0.1 prototype and started this tracker | Unity, C#, Client Side |

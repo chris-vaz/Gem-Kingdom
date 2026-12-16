@@ -41,14 +41,15 @@ Take it one chapter at a time. After each chapter, open the file it mentions and
 19. [The title screen](#19-the-title-screen)
 20. [Saving settings](#20-saving-settings)
 21. [Editor helpers and startup tricks](#21-editor-helpers-and-startup-tricks)
+22. [Endless levels: the generator, the bot and the popups](#22-endless-levels-the-generator-the-bot-and-the-popups)
 
 **Part 3: Reference**
 
-22. [One move, frame by frame](#22-one-move-frame-by-frame)
-23. [Where to look when…](#23-where-to-look-when)
-24. [Every script at a glance](#24-every-script-at-a-glance)
-25. [Glossary](#25-glossary)
-26. [What next?](#26-what-next)
+23. [One move, frame by frame](#23-one-move-frame-by-frame)
+24. [Where to look when…](#24-where-to-look-when)
+25. [Every script at a glance](#25-every-script-at-a-glance)
+26. [Glossary](#26-glossary)
+27. [What next?](#27-what-next)
 
 ---
 
@@ -181,10 +182,10 @@ You don't need to know all of C# to read Gem Kingdom. These are the pieces it us
 |---|---|---|
 | **class** | A blueprint for objects with data and behaviour | `Gem`, `BoardManager` |
 | **static class** | A toolbox of functions with no object needed | `MatchFinder`, `SoundSynth`, `UiKit`, `Easing` |
-| **enum** | A fixed list of named options | `GemType { None, Ruby, Sapphire, ... }`, `GameState { Menu, Playing, Won, Lost }` |
+| **enum** | A fixed list of named options | `GemType { None, Ruby, Sapphire, ... }`, `GameState { Menu, LevelIntro, Playing, Won, Lost }` |
 | **struct** | A small "value" type, copied rather than shared | `MatchLine`, `MatchClearInfo`, `Vector2Int` |
 | **property** | A field with rules about reading and writing | `public int Score { get; private set; }`: anyone can read it, only `GameManager` can change it |
-| **`=>`** | A one-line method or property | `public void Play() => StartLevel(CurrentLevelIndex);` |
+| **`=>`** | A one-line method or property | `public void Play() => StartLevel(SavedLevel);` |
 | **2D array** | A grid of values | `Gem[,] grid`; `grid[x, y]` |
 | **`List<T>` / `HashSet<T>` / `Dictionary<K,V>`** | Collections: a growable list, a set with no duplicates, a lookup table | `List<MatchLine>`, `HashSet<Vector2Int>` of matched cells, cached sprites in `UiKit` |
 | **`out` parameter** | A method that returns extra results | `TryWorldToCell(world, out Vector2Int cell)` |
@@ -250,7 +251,7 @@ Open `Game.unity` and look at the Hierarchy:
 | **Global Light 2D** | `Light2D` | Lights the 2D scene (URP) |
 | **GameManager** | `GameManager` | The referee: menu, moves, score, goals, win/lose |
 | **Board** | `BoardManager`, `InputHandler` | The board and its gems; turns taps into swaps |
-| **GameUI** | `GameUI` | Builds all the UI: HUD, buttons, end window, title screen |
+| **GameUI** | `GameUI` | Builds all the UI: HUD, buttons, level intro popup, end window, title screen |
 | **SoundManager** | `SoundManager` | Makes and plays every sound |
 
 During play you'll also see objects created by code: `Gems` (under Board), `Shards`, and a `Canvas` full of UI.
@@ -276,12 +277,13 @@ Solid commands go **down** (the manager tells the board what to do). News goes *
 
 ### What happens when you press ▶
 
-1. Unity creates every GameObject and runs all the `Awake`s. The board makes an empty grid and draws its frame. `GameUI` builds the HUD, the buttons, the hidden end window and the title screen.
+1. Unity creates every GameObject and runs all the `Awake`s. The board makes an empty grid and draws its frame. `GameManager` reads your saved level from `PlayerProgress` and generates it (chapter 22), so the title screen can show its number. `GameUI` builds the HUD, the buttons, the hidden popups and the title screen.
 2. `GameFeelBootstrap` checks that a `SoundManager` and `CameraShake` exist and adds them if they're missing (chapter 21).
 3. All the `Start`s run. `GameManager.Start` calls `ShowMenu()`: the state becomes **Menu** and the `StateChanged` event fires.
 4. `TitleScreen` hears `StateChanged(Menu)` and fades itself in. You see the logo.
-5. You press **PLAY**. That calls `GameManager.Play()` → `StartLevel()`: moves and score reset, the state becomes **Playing**, and `board.BuildBoard()` makes gems rain in.
-6. `TitleScreen` hears `StateChanged(Playing)` and fades out. `SoundManager` plays a whoosh. You're in the game.
+5. You press **PLAY**. That calls `GameManager.Play()` → `StartLevel(savedLevel)`: `LevelGenerator` builds the level, moves and score reset, `board.BuildBoard(gemColors)` makes gems rain in, and the state becomes **LevelIntro**.
+6. `TitleScreen` hears the state change and fades out. `SoundManager` plays a whoosh. `GameUI` shows the **level intro popup** (goals, moves, a "HARD LEVEL" badge if it's hard).
+7. You press **Play!** on the popup. `GameManager.BeginPlay()` switches to **Playing**, the popup closes, and the board accepts your swaps.
 
 ---
 
@@ -302,19 +304,21 @@ This split (a **model** for the rules, a **view** for the looks) is used in near
 
 ## 7. Building the board
 
-📄 `BoardManager.BuildBoard`, `FillBoardRoutine`, `GenerateStartingLayout`, `WouldMakeMatch`
+📄 `BoardManager.BuildBoard`, `FillBoardRoutine`, `Board/BoardLayout.cs` (`Generate`, `WouldMakeMatch`)
 
 A fresh board must follow two rules:
 
 1. **No ready-made matches.** Otherwise gems would vanish before the player did anything.
 2. **At least one possible move.** Otherwise the player is stuck from the start.
 
-`GenerateStartingLayout` fills the grid left to right, bottom to top. For each cell it picks a random gem type, and if that type **would** make three in a row, it picks again:
+`BoardLayout.Generate` fills the grid left to right, bottom to top. For each cell it picks a random gem type, and if that type **would** make three in a row, it picks again:
 
 ```csharp
-do { type = GemTypes.Random(); }
+do { type = (GemType)randomBelow(colors); }
 while (WouldMakeMatch(layout, x, y, type));
 ```
+
+`colors` comes from the level: the first levels use only **4** gem types instead of 5, which makes matches and cascades much more common (an easy, exciting start). `randomBelow` is "a function that gives a random number below n". The real board passes Unity's random generator; the level bot passes its own seeded one (chapter 22). Sharing this code means the bot is tested on exactly the boards players get.
 
 `WouldMakeMatch` only checks the two cells to the left and the two below. Because we fill in order, those are the only neighbours that exist yet. That's a nice example of using what you know to skip work.
 
@@ -460,7 +464,7 @@ When the gem reaches (or passes) its target cell:
 
 ### Levels
 
-A `LevelConfig` is plain data: a name, a number of moves, and a list of goals like "collect 20 Ruby". The three default levels are made in `LevelConfig.CreateDefaultLevels()`, and you can edit them in the Inspector on **GameManager → Levels**.
+A `LevelConfig` is plain data: the level number and name, its difficulty (Easy, Medium, Hard or Super Hard), the number of moves, how many gem colours are on the board, and a list of goals like "collect 28 Ruby". Nobody types these in: `LevelGenerator.Generate(levelNumber)` builds one from the level number, so the game has as many levels as you like. Chapter 22 explains how.
 
 ### Score
 
@@ -475,16 +479,19 @@ So the second step of a chain reaction is worth double, the third triple, and so
 `GameManager` is always in exactly one **state**:
 
 ```
-           PLAY              goals done            ┌──────┐
-  ┌──────┐ ───▶ ┌─────────┐ ───────────▶ ┌─────┐   │      │
-  │ Menu │      │ Playing │              │ Won │ ──┘ Next Level / Replay → Playing
-  └──────┘ ◀─── └─────────┘ ───────────▶ └─────┘
-     ▲     Home      │      out of moves  ┌──────┐
-     └───────────────┴──────────────────▶ │ Lost │ ── Try Again → Playing, Home → Menu
-                                          └──────┘
+          PLAY            "Play!"                goals done
+ ┌──────┐ ───▶ ┌────────────┐ ───▶ ┌─────────┐ ───────────▶ ┌─────┐
+ │ Menu │      │ LevelIntro │      │ Playing │              │ Won │ ── Next Level → LevelIntro
+ └──────┘      └────────────┘      └─────────┘              └─────┘    Home → Menu
+     ▲               ▲               │     ▲
+     │               │  out of moves │     │ +5 Moves (once per attempt)
+     │               │               ▼     │
+     │               └── Try Again ─ ┌──────┐
+     └────────────────── Home ────── │ Lost │
+                                     └──────┘
 ```
 
-This is a **finite-state machine**: a fixed list of states, and clear rules for moving between them. The state decides what's allowed. For example, input only works in `Playing`, and the title screen is only visible in `Menu`. Every time the state changes, `GameManager` raises `StateChanged`, so the UI, the title screen and the sound all react without `GameManager` knowing they exist.
+This is a **finite-state machine**: a fixed list of states, and clear rules for moving between them. The state decides what's allowed. For example, input only works in `Playing` (so you can't swap gems while the intro popup is up), and the title screen is only visible in `Menu`. Every time the state changes, `GameManager` raises `StateChanged`, so the UI, the title screen and the sound all react without `GameManager` knowing they exist.
 
 ### When is the game won or lost?
 
@@ -751,8 +758,15 @@ It also raises a **static** event, `ButtonJuice.Clicked`, whenever any button is
 
 When the state becomes **Won** or **Lost**, `GameUI.RefreshEndPopup` shows a darkened overlay and a window:
 
-- **Won:** "Level Complete!", the score and the move bonus, with **Next Level** and **Replay** buttons.
-- **Lost:** "Out of Moves", with **Try Again** and **Home** buttons.
+- **Won:** "Level Complete!", the score, the move bonus and your **win streak** (from 2 wins in a row), with a **Level N** button for the next level and **Home**.
+- **Lost, first time:** "Out of Moves", how many gems are still needed, and a **+5 Moves** button (the second chance) or **Try Again**. It only says "So close!" when you really are close. If you're on a streak, it reminds you that continuing keeps it.
+- **Lost, after the second chance:** "Nice try!", with **Try Again** and **Home**.
+
+The `switch` in `RefreshEndPopup` uses a **case guard**, `case GameState.Lost when gameManager.CanContinue:`, to pick between the two "lost" windows. Chapter 22 explains why these windows matter so much for keeping players.
+
+### The level intro popup
+
+`BuildIntroPopup` makes the window shown in the **LevelIntro** state: the level number on a ribbon, a red **HARD LEVEL** or purple **SUPER HARD** badge on hard levels (it wobbles with a `UiSpring` kick), the goal gems popping in one after another (each has its own `UiPopIn` with a slightly bigger delay), the move count, and a **Play!** button that calls `GameManager.BeginPlay()`. The same badge, smaller, hangs under the goals in the HUD while you play (`ApplyBadge`).
 
 The window has a `UiPopIn` component. Every time it's switched on (`OnEnable`), it starts small and transparent, then scales up with `EaseOutBack`, overshooting slightly, and fades in. It uses a **CanvasGroup**, a component that fades a whole UI branch (window, text and buttons) with a single `alpha` value.
 
@@ -822,7 +836,17 @@ public static bool SoundOn
 }
 ```
 
-PlayerPrefs only stores ints, floats and strings, so the bool is stored as 1 or 0. The `Changed` event tells both sound buttons (title screen and bottom bar) to update their icon. PlayerPrefs is fine for settings. For real save data (levels, stars) in Milestone 4, we'll use a proper save file.
+PlayerPrefs only stores ints, floats and strings, so the bool is stored as 1 or 0. The `Changed` event tells both sound buttons (title screen and bottom bar) to update their icon.
+
+### Saving progress: `PlayerProgress`
+
+📄 `Core/PlayerProgress.cs`
+
+Your progress is saved the same way, with just three numbers: the **level you're on**, your **win streak** and your **best streak**. `GameManager` calls `PlayerProgress.RecordWin(level)` when you win (unlocks the next level, streak + 1) and `RecordLoss()` when you leave a lost level (streak back to 0).
+
+Why is one number enough to save your whole journey? Because levels are *generated* from their number (chapter 22), the game doesn't need to store them, only where you are. When stars and a level map arrive (Milestones 4 and 7), there'll be more to save, and a proper save file will make more sense than PlayerPrefs.
+
+> 💡 **Try it:** in the Inspector, set **GameManager → Debug Start Level** to 40 and press Play to jump straight to the first Super Hard level. Set it back to 0 afterwards.
 
 ---
 
@@ -831,12 +855,98 @@ PlayerPrefs only stores ints, floats and strings, so the bool is stored as 1 or 
 - **`Editor/GemKingdomSetup.cs`** adds a **Gem Kingdom** menu to the Unity editor. **Rebuild Game Scene** recreates the whole scene from code and wires the references together. Scripts inside a folder named `Editor` only run in the editor and are never included in the built game.
 - **`Feel/GameFeelBootstrap.cs`** uses `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`. Unity calls this method automatically right after the scene loads. It adds a `SoundManager` and `CameraShake` if the scene doesn't have them, so an older scene still gets sound and shake without being rebuilt.
 - **`Core/GameInfo.cs`** holds the version number shown on the title screen. Update it when you release a new version.
+- **`Editor/LevelLab.cs`** adds **Gem Kingdom → Level Lab**: tools that let a bot play the generated levels thousands of times and print the win rates (chapter 22).
+
+---
+
+## 22. Endless levels: the generator, the bot and the popups
+
+📄 `Levels/LevelGenerator.cs`, `Levels/SeededRandom.cs`, `Levels/LevelBot.cs`, `Levels/BoardSimulator.cs`, `Editor/LevelLab.cs`
+
+Big match-3 games have thousands of levels. Gem Kingdom now has **as many as you like**, and none of them is stored in a file. This chapter explains how, in four steps.
+
+### Step 1: a random generator you control (`SeededRandom`)
+
+Normal random numbers are different every time. A **seeded** generator is different: give it the same starting number (the **seed**) and it produces the same "random" sequence every time, on every computer.
+
+```csharp
+var rng = new SeededRandom(seed);
+rng.Range(20, 25);   // with the same seed, ALWAYS the same answer
+```
+
+So if each level uses its own number as the seed, level 37 always comes out the same, for everyone, without being saved anywhere. That property is called **determinism**. `SeededRandom` uses an algorithm called SplitMix64: it adds a big constant to its state, then scrambles the bits with shifts and multiplications. We wrote our own instead of using `UnityEngine.Random` because that one is shared by the whole game (a shard flying off would change your levels) and `System.Random` may change between .NET versions.
+
+### Step 2: the recipe (`LevelGenerator.Generate`)
+
+`Generate(levelNumber)` turns a number into a `LevelConfig`:
+
+1. **Difficulty** comes from the level's position in a repeating 10-level pattern (`DifficultyFor`):
+
+   ```
+   position:  1  2  3  4  5  6  7  8  9  10
+   tier:      E  M  M  E  H  E  M  M  M  H      (every 20th level from 40 on: SUPER HARD)
+   ```
+
+   This is a **sawtooth** difficulty curve: tension builds, peaks on a hard level, then an easy "breather" gives a quick win. A flat curve gets boring; a curve that only goes up makes people quit. Levels 1–9 are almost all easy, because new players must feel clever before they feel challenged.
+2. **Number of colours:** levels 1–3 use 4 colours (lots of cascades); the rest use 5.
+3. **Moves and number of goals:** picked with the seeded random generator, within ranges that depend on the tier (for example, Hard levels have 2–3 goals).
+4. **How many gems each goal asks for:**
+
+   ```
+   total gems = moves × (gems the bot collects per move) × tightness × goal-count factor
+   ```
+
+   **Tightness** is the difficulty dial: Easy asks for 70% of what an average game collects, Hard for 105%, Super Hard for 117%. The **goal-count factor** asks for a bit less when there are more goals, because *every* goal must be finished, so one unlucky colour is enough to lose.
+
+### Step 3: measuring difficulty with a bot (`BoardSimulator`, `LevelBot`)
+
+How do we know "Hard" is really hard? We **measure** it, like professional studios do.
+
+- `BoardSimulator` is a copy of the board's **rules** with no graphics: a `GemType[,]` array, plus swap, match, gravity, refill and shuffle. A move that takes the real board a second to animate takes it a few microseconds.
+- `LevelBot` plays a level on the simulator. It's **greedy**: each turn it tries every valid swap and picks the one that clears the most gems the goals still need. It doesn't plan ahead, so it plays roughly like a casual player.
+- Play a level 100 times with different seeds and you get a **win rate**. That's the level's measured difficulty.
+
+This is the "model vs view" idea from chapter 6 paying off. Because the rules (`MatchFinder`, `BoardLayout`) never depended on sprites, a bot can reuse them.
+
+### Step 4: tuning with the Level Lab
+
+**Gem Kingdom → Level Lab** in the editor menu runs the bot and prints a report to the Console:
+
+- **Measure Gems Per Move** measures the "gems per move" numbers used by the formula. With 5 colours the bot averages about 1.55 goal gems per move with 1 goal, 3.09 with 2 goals and 4.71 with 3.
+- **Sweep Levels 1-200** plays every level 100 times and checks each tier against its target win rate. It also checks that every level generates identically twice (determinism).
+
+The result when this chapter was written:
+
+| Tier | Levels (of 200) | Bot win rate | Target |
+|---|:---:|:---:|:---:|
+| Easy | 64 | 94% | 88–100% |
+| Medium | 97 | 72% | 60–85% |
+| Hard | 30 | 36% | 30–55% |
+| Super Hard | 9 | 22% | 15–35% |
+
+The first guesses were way off: the first sweep had Easy levels at 12%. Measuring instead of guessing is the whole lesson here.
+
+> ⚠️ Changing anything in `LevelGenerator` changes **every** level for every player. That's the price of generated levels. Bump `LevelGenerator.Version` and re-run the sweep whenever you change it.
+
+### The popups that keep players playing
+
+Three small features, all in `GameManager` and `GameUI`, each based on how players feel:
+
+| Feature | What it does | Why it works |
+|---|---|---|
+| **Level intro popup** | Shows the goals and moves before you start, with a warning badge on hard levels | A **clear, short goal** before you begin. The warning turns a hard level into a challenge you chose, not an unfair wall |
+| **Second chance (+5 moves)** | Once per attempt, when you run out of moves, you can keep going | "I lost" becomes "I can still do this!" In commercial games this costs coins; here it's free |
+| **Win streak** | Counts wins in a row; shown when you win and when you're about to lose | Gives you something to protect: "just one more" to keep it going |
+
+Notice the **honesty rule** in the "out of moves" popup: it only says "So close!" when you really are close (within a fifth of the goal, or 6 gems). Players notice when a game exaggerates, and it erodes trust. [BIG-PICTURE.md](BIG-PICTURE.md) talks more about where the line is between *engaging* and *manipulative*.
+
+> 💡 **Try it:** in `LevelGenerator.Tightness`, change Easy from `0.70f` to `0.95f`, then run **Level Lab → Sweep Levels 1-200**. Watch the Easy win rate drop and the "ok?" column say NO. Change it back afterwards.
 
 ---
 
 # Part 3: Reference
 
-## 22. One move, frame by frame
+## 23. One move, frame by frame
 
 Here's everything that happens when you drag a Ruby to the right to make a line of four, and the falling gems make one more match:
 
@@ -856,7 +966,7 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 
 ---
 
-## 23. Where to look when…
+## 24. Where to look when…
 
 | Problem or question | Look in |
 |---|---|
@@ -864,7 +974,10 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | A match isn't detected, or the wrong gems pop | `MatchFinder.FindMatchLines`, `CellsOf` |
 | Gems fall weirdly, too fast or too bouncy | `Gem.UpdateFall`; Inspector: Board → Gravity, Bounciness |
 | Score seems wrong | `BoardManager.ScoreFor`, `GameManager.AddScore` / `OnBoardSettled` |
-| Level too hard or easy | Inspector: GameManager → Levels |
+| Level too hard or easy | `LevelGenerator.Tightness` and `DifficultyFor`; check with **Level Lab → Sweep Levels** |
+| Want to test a particular level | Inspector: GameManager → Debug Start Level |
+| Progress or win streak looks wrong | `PlayerProgress.RecordWin` / `RecordLoss`, `GameManager.RecordLossIfLost` |
+| Popup doesn't appear or shows the wrong text | `GameUI.RefreshIntroPopup` / `RefreshEndPopup`, and the current `GameManager.State` |
 | Won/lost too early or too late | `GameManager.OnBoardSettled`, `AreObjectivesComplete` |
 | Board doesn't fit the screen | `CameraFitter.LateUpdate`, padding in the Inspector |
 | UI in the wrong place | Anchors and offsets in `GameUI.BuildHud` / `BuildBottomBar` |
@@ -876,28 +989,35 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 
 ---
 
-## 24. Every script at a glance
+## 25. Every script at a glance
 
 | Script | Folder | One job | Key methods |
 |---|---|---|---|
-| `GameManager` | Core | The referee: states, moves, score, goals | `ShowMenu`, `Play`, `StartLevel`, `UseMove`, `CollectGem`, `OnBoardSettled` |
+| `GameManager` | Core | The referee: states, moves, score, goals, second chance | `ShowMenu`, `Play`, `StartLevel`, `BeginPlay`, `ContinueWithExtraMoves`, `UseMove`, `CollectGem`, `OnBoardSettled` |
 | `GameSettings` | Core | Saved player settings | `SoundOn`, `Changed` |
+| `PlayerProgress` | Core | Saved progress: current level, win streak | `Level`, `WinStreak`, `RecordWin`, `RecordLoss` |
 | `GameInfo` | Core | Version number | `Version` |
 | `CameraFitter` | Core | Fits the board on any screen; background | `LateUpdate` |
 | `BoardManager` | Board | The board: build, swap, cascade, gravity, shuffle, hints | `BuildBoard`, `ClearBoard`, `TrySwap`, `SwapRoutine`, `ResolveMatchesRoutine`, `CollapseAndRefill`, `CellToWorld` |
 | `MatchFinder` | Board | Pure rules: find matches and possible moves | `FindMatchLines`, `CellsOf`, `TryFindPossibleMove` |
+| `BoardLayout` | Board | Starting boards: no matches, at least one move (shared by board and bot) | `Generate` |
 | `MatchClearInfo` | Board | The "news report" sent with `MatchesCleared` | `ComboLevel` |
 | `Gem` | Tiles | One gem's looks and movement | `SlideTo`, `FallTo`, `Pop`, `UpdateFall`, `UpdateScale` |
 | `GemType` | Tiles | The gem types and their colours | `GemTypes.Random`, `GetColor` |
 | `GemSpriteFactory` | Tiles | Paints sprites with SDFs | `GetGemSprite`, `ShapeDistance`, `CreateVerticalGradient` |
 | `InputHandler` | Input | Pointer → "swap these two cells" | `Update`, `OnPress`, `OnDrag` |
-| `LevelConfig` | Levels | Level data: moves and goals | `CreateDefaultLevels` |
+| `LevelConfig` | Levels | Level data: number, difficulty, moves, colours, goals | `TotalGoalGems` |
+| `LevelDifficulty` | Levels | Easy / Medium / Hard / Super Hard, and the badge text | `LevelDifficultyInfo.Label` |
+| `LevelGenerator` | Levels | Builds any level from its number | `Generate`, `DifficultyFor` |
+| `SeededRandom` | Levels | Random numbers that repeat for the same seed | `Below`, `Range`, `Value`, `Mix` |
+| `BoardSimulator` | Levels | The board's rules without graphics, for the bot | `ValidMoves`, `ApplyMove` |
+| `LevelBot` | Levels | Plays levels automatically to measure difficulty | `Play`, `WinRate` |
 | `GemShard` | Feel | Spinning, falling shard particles | `SpawnBurst`, `Update` |
 | `CameraShake` | Feel | Trauma-based screen shake | `AddTrauma`, `LateUpdate` |
 | `GameFeelBootstrap` | Feel | Adds missing sound/shake systems at startup | `AddMissingSystems` |
 | `SoundSynth` | Audio | Builds every sound from waves | `AddTone`, `Match`, `Win`, ... |
 | `SoundManager` | Audio | Plays sounds when events happen | `OnMatchesCleared`, `OnStateChanged`, `Play` |
-| `GameUI` | UI | HUD, bottom bar, end window; creates the title screen | `BuildHud`, `Refresh`, `RefreshEndPopup` |
+| `GameUI` | UI | HUD, bottom bar, intro popup, end window; creates the title screen | `BuildHud`, `Refresh`, `RefreshIntroPopup`, `RefreshEndPopup`, `ApplyBadge` |
 | `TitleScreen` | UI | The landing page | `Create`, `Build`, `Show`, `Hide`, `Update` |
 | `UiKit` | UI | UI building blocks, colours, font, sprites | `Panel`, `Label`, `TextButton`, `IconButton`, `Sprite` |
 | `UiSpring` | UI | Spring-based scale wobble | `Kick`, `Target` |
@@ -906,10 +1026,11 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | `Easing` | UI | Easing curves | `SmoothStep`, `EaseOutCubic`, `EaseOutBack` |
 | `ComboCallout` | UI | "Good!" … "Spectacular!" | `Show` |
 | `GemKingdomSetup` | Editor | Editor menu: rebuild the scene | — |
+| `LevelLab` | Editor | Editor menu: bot sweeps and difficulty reports | `MeasureGemsPerMove`, `SweepLevels`, `PrintLevels`, `RunAll` |
 
 ---
 
-## 25. Glossary
+## 26. Glossary
 
 | Word | Meaning |
 |---|---|
@@ -923,6 +1044,8 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | **Coroutine** | A method that can pause (`yield return`) and continue later |
 | **Damping** | Friction that makes a wobble or spring settle |
 | **Delta time** | Seconds since the last frame; multiply movement by it |
+| **Determinism** | Same input, same result, every time. Generated levels rely on it |
+| **Difficulty curve** | How hard each level is compared with the ones around it; ours is a sawtooth |
 | **Easing** | A curve that makes movement speed up or slow down naturally |
 | **Envelope** | How a sound's volume changes over time |
 | **Euler integration** | Updating velocity from acceleration, then position from velocity, each frame |
@@ -930,10 +1053,12 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | **Finite-state machine** | Something that is always in one of a fixed set of states |
 | **Frame** | One picture of the game; the loop runs once per frame |
 | **GameObject** | A thing in a scene; holds components |
+| **Greedy algorithm** | Always picks the best-looking choice right now, without planning ahead (our level bot) |
 | **Hooke's law** | Spring force grows with how far it's stretched |
 | **Juice** | Extra feedback (effects, sound, bounce) that makes actions feel good |
 | **9-slice** | Cutting an image into 9 parts so it stretches without distorting corners |
 | **MonoBehaviour** | The base class for scripts you attach to GameObjects |
+| **Near miss** | Losing by a little. Feels like "I almost had it", which makes people try again |
 | **Observer pattern** | Announcing events instead of calling listeners directly |
 | **Orthographic** | A camera without perspective; the usual choice for 2D |
 | **Parallax** | Faking depth: far things move slower (and look fainter) |
@@ -941,25 +1066,31 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | **Perlin noise** | Smooth, natural-looking randomness |
 | **PlayerPrefs** | Unity's simple saved key-value storage |
 | **Prefab** | A saved, reusable GameObject template |
+| **Procedural generation** | Making content (levels, maps) from rules and random numbers instead of by hand |
+| **Retention** | How many players come back to a game the next day, week or month |
 | **RectTransform** | The Transform used by UI elements |
 | **Restitution** | How much speed survives a bounce (bounciness) |
 | **Sample / sample rate** | One number in a digital sound / how many per second |
 | **SDF (signed distance function)** | A function giving the distance to a shape's edge; negative inside |
+| **Seed** | The starting number for a random generator; the same seed gives the same numbers |
+| **Simulation** | Running the game's rules without graphics, very fast (the bot's `BoardSimulator`) |
 | **`[SerializeField]`** | Show a private field in the Inspector and save it |
 | **Sprite** | A 2D image ready to draw in the world or UI |
 | **Squash and stretch** | Deforming an object to show speed and impact |
 | **Trauma** | A 0..1 value driving screen-shake strength |
 | **Transform** | Position, rotation and scale of a GameObject |
+| **Win rate** | The share of games won, e.g. the bot wins a Hard level about 36% of the time |
 | **World space** | The shared coordinate system of the scene |
 
 ---
 
-## 26. What next?
+## 27. What next?
 
 - **Practise:** each milestone's notes end with exercises. Start with [Milestone 1's](milestones/M1-gem-juice.md).
 - **Track it:** when you can explain a chapter in your own words, mark its topics in [LEARNING.md](../LEARNING.md): 🛠️ once you've changed the code yourself, ✅ once you could rebuild it from scratch.
 - **Experiment safely:** change Inspector values in Play mode. Nothing you do there is saved.
 - **Break things on purpose:** comment out a line (say, `fallSpeed += gravity * dt;`) and predict what will happen before pressing Play. Being able to predict the result is the best test of understanding.
 - **Plan ahead:** [ROADMAP.md](../ROADMAP.md) lists what comes next and which concepts each milestone teaches.
+- **See the whole picture:** [BIG-PICTURE.md](BIG-PICTURE.md) explains how commercial match-3 games keep players coming back, and the plan for Gem Kingdom. [RIVE.md](RIVE.md) is a beginner's guide to Rive animations.
 
 *This guide is updated whenever the game changes. If something here doesn't match the code, the code is right. Please point it out so the guide gets fixed.*

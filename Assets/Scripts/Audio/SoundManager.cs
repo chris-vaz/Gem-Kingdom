@@ -117,8 +117,8 @@ namespace GemKingdom
                 Play(winClip);
             else if (state == GameState.Lost)
                 Play(loseClip);
-            else if (state == GameState.Playing)
-                Play(shuffleClip, volumeScale: 0.7f); // a "whoosh" as the gems rain in
+            else if (state == GameState.LevelIntro)
+                Play(shuffleClip, volumeScale: 0.7f); // a "whoosh" as the gems rain in behind the intro popup
         }
 
         // ---------------------------------------------------------------- playback

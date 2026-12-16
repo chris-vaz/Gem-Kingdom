@@ -2,6 +2,29 @@
 
 All notable changes to Gem Kingdom are listed here.
 
+## [0.2.2] - 2026-12-16: Endless Levels
+
+Unlimited generated levels with bot-measured difficulty, plus a session flow that keeps players going. See [docs/milestones/v0.2.2-endless-levels.md](docs/milestones/v0.2.2-endless-levels.md).
+
+### Added
+- `LevelGenerator`: any level from its number, in Easy / Medium / Hard / Super Hard tiers on a repeating 10-level sawtooth curve; levels 1–3 use 4 gem colours
+- `SeededRandom` (SplitMix64): deterministic random numbers, so each level is identical every time without being stored
+- `BoardSimulator` and `LevelBot`: a graphics-free copy of the rules and a greedy bot that measures each level's win rate
+- **Gem Kingdom → Level Lab** editor menu (`Editor/LevelLab.cs`): measure gems per move, sweep levels 1–200 against target win rates, determinism check, print levels; also runs in batch mode
+- `GameState.LevelIntro` and a level intro popup (goals, moves, HARD LEVEL / SUPER HARD badge); the badge also shows under the HUD goals
+- Second chance: +5 moves once per attempt when out of moves (`GameManager.ContinueWithExtraMoves`), with near-miss text that only says "So close!" when it's true
+- Win streak, shown on the win and lose popups; current level and streak are saved between sessions (`PlayerProgress`)
+- `GameManager` Inspector settings: Extra Moves On Continue, Continues Per Level, Debug Start Level
+- `BoardLayout`: starting-board generation shared by the board and the bot
+- Five game-dev agent skills in `.claude/skills/` (puzzle, procedural-gen, level-design, game-feel, game-ui-ux; Apache-2.0)
+- `docs/BIG-PICTURE.md` (how match-3 games keep players, and the plan) and `docs/RIVE.md` (Rive for beginners)
+
+### Changed
+- The 3 hand-made levels are replaced by generated ones (`LevelConfig.CreateDefaultLevels` and the GameManager `Levels` list are gone)
+- The win popup's buttons are **Level N** and **Home**; the lose popup offers **+5 Moves** or **Try Again** first
+- The board-fill "whoosh" plays when the level intro opens
+- ROADMAP: new Milestone 10 (Ready to Sell), owner requirements table filled in, tasks done early ticked in Milestones 2, 4 and 9
+
 ## [0.2.1] - 2026-12-15: Design Upgrade
 
 A new look built from the project's own assets (the logo, the Lilita One font and the gem sprites). The game rules are unchanged.

@@ -11,7 +11,9 @@ namespace GemKingdom
     ///   - top bar (HUD): moves left, the level's goals under a ribbon, and the score
     ///   - bottom bar: home, sound and restart buttons
     ///   - combo callouts ("Great!") when the board reports a big moment
-    ///   - the popup when a level is won or lost
+    ///   - a "HARD LEVEL" / "SUPER HARD" badge under the goals on hard levels
+    ///   - the level intro popup (level number, difficulty, goals, moves, Play!)
+    ///   - the popup when a level is won (win streak) or lost (+5 moves second chance)
     ///   - the title screen (see TitleScreen.cs), drawn on top of everything
     ///
     /// The UI is built from code using UiKit, so the project works without any prefabs.
@@ -36,6 +38,8 @@ namespace GemKingdom
         Text scoreText;
         UiSpring scoreSpring;
         Text levelText;
+        Image hudBadge;
+        Text hudBadgeText;
         RectTransform objectivesRow;
         readonly List<GoalView> goalViews = new List<GoalView>();
         LevelConfig builtObjectivesFor;
@@ -53,6 +57,14 @@ namespace GemKingdom
         Text endPrimaryLabel;
         Button endSecondaryButton;
         Text endSecondaryLabel;
+
+        // Level intro popup ("Level 12: collect these gems in 22 moves")
+        GameObject introPopup;
+        Text introTitle;
+        Image introBadge;
+        Text introBadgeText;
+        RectTransform introGoalsRow;
+        Text introMovesText;
 
         ComboCallout comboCallout;
 
@@ -78,6 +90,7 @@ namespace GemKingdom
             BuildBottomBar();
             comboCallout = ComboCallout.Create(canvasRoot, UiKit.Font);
             BuildEndPopup();
+            BuildIntroPopup();
             TitleScreen.Create(canvasRoot, gameManager); // created last = drawn on top
             EnsureEventSystem();
         }
@@ -85,7 +98,10 @@ namespace GemKingdom
         void OnEnable()
         {
             if (gameManager != null)
+            {
                 gameManager.Changed += Refresh;
+                gameManager.StateChanged += OnStateChanged;
+            }
             if (board != null)
                 board.MatchesCleared += OnMatchesCleared;
             GameSettings.Changed += RefreshSoundIcon;
@@ -94,7 +110,10 @@ namespace GemKingdom
         void OnDisable()
         {
             if (gameManager != null)
+            {
                 gameManager.Changed -= Refresh;
+                gameManager.StateChanged -= OnStateChanged;
+            }
             if (board != null)
                 board.MatchesCleared -= OnMatchesCleared;
             GameSettings.Changed -= RefreshSoundIcon;
@@ -104,6 +123,8 @@ namespace GemKingdom
         {
             comboCallout.Show(info.ComboLevel);
         }
+
+        void OnStateChanged(GameState state) => Refresh();
 
         // ---------------------------------------------------------------- refresh
 
@@ -118,6 +139,7 @@ namespace GemKingdom
             movesText.color = moves <= 5 ? UiKit.Danger : UiKit.Cream;
 
             levelText.text = gameManager.CurrentLevel.levelName;
+            ApplyBadge(hudBadge, hudBadgeText, gameManager.CurrentLevel.difficulty);
 
             if (builtObjectivesFor != gameManager.CurrentLevel)
                 BuildObjectives(gameManager.CurrentLevel);
@@ -139,6 +161,7 @@ namespace GemKingdom
                 displayedScore = gameManager.Score;
 
             RefreshEndPopup();
+            RefreshIntroPopup();
         }
 
         void Update()
@@ -164,15 +187,36 @@ namespace GemKingdom
             switch (gameManager.State)
             {
                 case GameState.Won:
+                {
+                    // A win streak gives players something to protect: "just one more" to keep it going.
+                    int streak = PlayerProgress.WinStreak;
+                    string streakLine = streak >= 2 ? $"\n<color=#FFD34A>Win streak: {streak}!</color>" : "";
                     ShowPopup("Level Complete!",
-                        $"Score: {gameManager.Score:N0}\n<size=38>includes {gameManager.MoveBonus:N0} bonus for moves left</size>",
-                        gameManager.HasNextLevel ? "Next Level" : "Play Again", gameManager.NextLevel,
-                        "Replay", gameManager.RestartLevel);
+                        $"Score: {gameManager.Score:N0}\n<size=38>includes {gameManager.MoveBonus:N0} bonus for moves left</size>{streakLine}",
+                        $"Level {gameManager.CurrentLevelNumber + 1}", gameManager.NextLevel,
+                        "Home", gameManager.ShowMenu);
                     break;
+                }
+
+                case GameState.Lost when gameManager.CanContinue:
+                {
+                    // The near-miss: show how close they are and offer a way to finish.
+                    // Only say "so close" when it's true; players notice when a game exaggerates.
+                    int left = gameManager.TotalRemaining;
+                    bool close = left <= Mathf.Max(6, gameManager.CurrentLevel.TotalGoalGems / 5);
+                    string status = close ? $"So close!\nOnly {left} left!" : $"{left} gems to go.\nYou can still do it!";
+                    int streak = PlayerProgress.WinStreak;
+                    string keep = streak >= 2 ? $"\n<size=40><color=#FFD34A>Keep your {streak}-win streak!</color></size>" : "";
+                    ShowPopup("Out of Moves",
+                        status + keep,
+                        $"+{gameManager.ExtraMovesOnContinue} Moves", gameManager.ContinueWithExtraMoves,
+                        "Try Again", gameManager.RestartLevel);
+                    break;
+                }
 
                 case GameState.Lost:
                     ShowPopup("Out of Moves",
-                        $"So close!\nScore: {gameManager.Score:N0}",
+                        $"Nice try!\nScore: {gameManager.Score:N0}",
                         "Try Again", gameManager.RestartLevel,
                         "Home", gameManager.ShowMenu);
                     break;
@@ -195,6 +239,61 @@ namespace GemKingdom
             SetButtonAction(endPrimaryButton, primaryAction);
             SetButtonAction(endSecondaryButton, secondaryAction);
             endPopup.SetActive(true); // UiPopIn plays the entrance animation in its OnEnable
+        }
+
+        void RefreshIntroPopup()
+        {
+            if (gameManager.State != GameState.LevelIntro)
+            {
+                introPopup.SetActive(false);
+                return;
+            }
+            if (introPopup.activeSelf)
+                return;
+
+            LevelConfig level = gameManager.CurrentLevel;
+            introTitle.text = level.levelName;
+            ApplyBadge(introBadge, introBadgeText, level.difficulty);
+            introMovesText.text = $"in {level.moves} moves";
+
+            // One gem icon + amount per goal. Each pops in a little after the previous one.
+            foreach (Transform child in introGoalsRow)
+                Destroy(child.gameObject);
+            for (int i = 0; i < level.objectives.Count; i++)
+            {
+                GemObjective objective = level.objectives[i];
+                RectTransform entry = UiKit.Rect($"Goal {objective.gemType}", introGoalsRow, Vector2.zero, Vector2.one);
+                var element = entry.gameObject.AddComponent<LayoutElement>();
+                element.preferredWidth = 170;
+                element.preferredHeight = 200;
+
+                RectTransform popper = UiKit.Rect("Popper", entry, Vector2.zero, Vector2.one);
+                popper.gameObject.AddComponent<CanvasGroup>();
+                popper.gameObject.AddComponent<UiPopIn>().Configure(duration: 0.35f, delay: 0.3f + 0.12f * i, startScale: 0.3f);
+
+                RectTransform iconRect = UiKit.Rect("Icon", popper, new Vector2(0.08f, 0.3f), new Vector2(0.92f, 1f));
+                UiKit.AddImage(iconRect, GemSpriteFactory.GetGemSprite(objective.gemType)).preserveAspect = true;
+                UiKit.Label("Amount", popper, new Vector2(0f, -0.04f), new Vector2(1f, 0.34f), objective.amount.ToString(), 60, UiKit.Cream);
+            }
+
+            introPopup.SetActive(true);
+            if (LevelDifficultyInfo.ShowsBadge(level.difficulty))
+                introBadge.GetComponent<UiSpring>().Kick(10f); // a warning wobble
+        }
+
+        /// <summary>Shows the "HARD LEVEL" / "SUPER HARD" badge, or hides it for easy and medium levels.</summary>
+        static void ApplyBadge(Image badge, Text label, LevelDifficulty difficulty)
+        {
+            bool show = LevelDifficultyInfo.ShowsBadge(difficulty);
+            badge.gameObject.SetActive(show);
+            if (!show)
+                return;
+
+            // Super hard uses the purple button art as it is; hard tints the gold art red.
+            bool super = difficulty == LevelDifficulty.SuperHard;
+            badge.sprite = UiKit.Sprite(super ? "button_purple" : "button_gold");
+            badge.color = super ? Color.white : new Color(1f, 0.42f, 0.38f);
+            label.text = LevelDifficultyInfo.Label(difficulty);
         }
 
         static void SetButtonAction(Button button, UnityAction action)
@@ -254,6 +353,12 @@ namespace GemKingdom
             RectTransform ribbon = UiKit.Box("Ribbon", goalsPanel.transform, new Vector2(0.5f, 1f), new Vector2(440f, 132f), new Vector2(0f, -8f));
             UiKit.AddImage(ribbon, UiKit.Sprite("ribbon"), sliced: true);
             levelText = UiKit.Label("Level", ribbon, new Vector2(0.18f, 0.2f), new Vector2(0.82f, 0.86f), "Level 1", 50, UiKit.Cream);
+
+            // "HARD LEVEL" badge, hanging just below the goals panel (hidden on easy and medium levels).
+            RectTransform badgeRect = UiKit.Box("DifficultyBadge", goalsPanel.transform, new Vector2(0.5f, 0f), new Vector2(280f, 68f), new Vector2(0f, -30f));
+            hudBadge = UiKit.AddImage(badgeRect, UiKit.Sprite("button_gold"), sliced: true);
+            hudBadgeText = UiKit.Label("Label", badgeRect, new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.96f), "", 34, UiKit.Cream);
+            hudBadge.gameObject.SetActive(false);
 
             // Score (right)
             Image scorePanel = UiKit.Panel("ScorePanel", hud, new Vector2(0.765f, 0f), new Vector2(1f, 1f));
@@ -335,6 +440,50 @@ namespace GemKingdom
             endSecondaryLabel = endSecondaryButton.GetComponentInChildren<Text>();
 
             endPopup.SetActive(false);
+        }
+
+        /// <summary>
+        /// The popup shown before each level: its number, a difficulty warning on hard levels,
+        /// the goals and the move count, and a big Play! button. Commercial match-3 games all do
+        /// this: it sets a clear, short goal ("collect these") before the player starts.
+        /// </summary>
+        void BuildIntroPopup()
+        {
+            introPopup = UiKit.Rect("IntroPopup", canvasRoot, Vector2.zero, Vector2.one).gameObject;
+            Image overlay = UiKit.AddImage((RectTransform)introPopup.transform, null, tint: new Color(0.05f, 0.02f, 0.1f, 0.55f));
+            overlay.raycastTarget = true;
+
+            RectTransform box = UiKit.Box("Box", introPopup.transform, new Vector2(0.5f, 0.5f), new Vector2(820f, 800f));
+            box.gameObject.AddComponent<CanvasGroup>();
+            box.gameObject.AddComponent<UiPopIn>().Configure(duration: 0.4f, delay: 0.1f, startScale: 0.5f);
+            UiKit.AddImage(UiKit.Rect("Panel", box, Vector2.zero, Vector2.one), UiKit.Sprite("panel"), sliced: true);
+
+            RectTransform ribbon = UiKit.Box("Ribbon", box, new Vector2(0.5f, 1f), new Vector2(800f, 190f), new Vector2(0f, -10f));
+            UiKit.AddImage(ribbon, UiKit.Sprite("ribbon"), sliced: true);
+            introTitle = UiKit.Label("Title", ribbon, new Vector2(0.15f, 0.22f), new Vector2(0.85f, 0.86f), "", 80, UiKit.Cream);
+
+            RectTransform badgeRect = UiKit.Box("DifficultyBadge", box, new Vector2(0.5f, 1f), new Vector2(380f, 84f), new Vector2(0f, -205f));
+            introBadge = UiKit.AddImage(badgeRect, UiKit.Sprite("button_gold"), sliced: true);
+            introBadgeText = UiKit.Label("Label", badgeRect, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.96f), "", 50, UiKit.Cream);
+            badgeRect.gameObject.AddComponent<UiSpring>();
+
+            UiKit.Label("Collect", box, new Vector2(0.1f, 0.6f), new Vector2(0.9f, 0.68f), "Collect", 48, UiKit.Gold);
+
+            introGoalsRow = UiKit.Rect("Goals", box, new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.6f));
+            var layout = introGoalsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.spacing = 30;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+
+            introMovesText = UiKit.Label("Moves", box, new Vector2(0.1f, 0.27f), new Vector2(0.9f, 0.36f), "", 48, UiKit.Cream);
+
+            UiKit.TextButton("PlayButton", box, new Vector2(0.5f, 0f), new Vector2(520f, 150f), "Play!", "button_green",
+                () => gameManager.BeginPlay(), new Vector2(0f, 120f));
+
+            introPopup.SetActive(false);
         }
 
         /// <summary>Buttons only work if the scene has an EventSystem, so make sure there is one.</summary>

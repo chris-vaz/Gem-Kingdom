@@ -59,6 +59,7 @@ namespace GemKingdom
         [SerializeField] GameManager gameManager;
 
         Gem[,] grid;
+        int colorCount = GemTypes.Count;
         Transform gemContainer;
         bool isBusy;
         float idleTimer;
@@ -97,10 +98,14 @@ namespace GemKingdom
             gemContainer.SetParent(transform, false);
         }
 
-        /// <summary>Clears everything and fills the board with a fresh, playable layout.</summary>
-        public void BuildBoard()
+        /// <summary>
+        /// Clears everything and fills the board with a fresh, playable layout that uses the
+        /// first "gemColors" gem types (the level decides: 4 colours is easier than 5).
+        /// </summary>
+        public void BuildBoard(int gemColors = GemTypes.Count)
         {
             ClearBoard();
+            colorCount = Mathf.Clamp(gemColors, 3, GemTypes.Count);
             StartCoroutine(FillBoardRoutine());
         }
 
@@ -138,44 +143,14 @@ namespace GemKingdom
 
         /// <summary>
         /// Random layout with NO ready-made matches, but at least one possible move.
+        /// The recipe lives in BoardLayout, so the level bot's simulated board uses it too.
         /// </summary>
         GemType[,] GenerateStartingLayout()
         {
-            var layout = new GemType[width, height];
-
-            for (int attempt = 0; attempt < 100; attempt++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    for (int y = 0; y < height; y++)
-                    {
-                        GemType type;
-                        do
-                        {
-                            type = GemTypes.Random();
-                        }
-                        while (WouldMakeMatch(layout, x, y, type));
-                        layout[x, y] = type;
-                    }
-                }
-
-                if (MatchFinder.HasPossibleMove(layout))
-                    break;
-            }
-
-            return layout;
+            return BoardLayout.Generate(width, height, colorCount, n => UnityEngine.Random.Range(0, n));
         }
 
-        /// <summary>
-        /// While generating left-to-right / bottom-to-top, only the two cells to the left and
-        /// the two cells below have been filled, so those are the only ones we need to check.
-        /// </summary>
-        static bool WouldMakeMatch(GemType[,] layout, int x, int y, GemType type)
-        {
-            bool leftMatch = x >= 2 && layout[x - 1, y] == type && layout[x - 2, y] == type;
-            bool downMatch = y >= 2 && layout[x, y - 1] == type && layout[x, y - 2] == type;
-            return leftMatch || downMatch;
-        }
+        GemType RandomGemType() => (GemType)UnityEngine.Random.Range(0, colorCount);
 
         Gem SpawnGem(GemType type, int x, int y, Vector3 spawnPosition)
         {
@@ -426,7 +401,7 @@ namespace GemKingdom
                 {
                     int targetY = writeY + i;
                     Vector3 spawnPosition = CellToWorld(x, height + i);
-                    SpawnGem(GemTypes.Random(), x, targetY, spawnPosition);
+                    SpawnGem(RandomGemType(), x, targetY, spawnPosition);
                 }
             }
         }

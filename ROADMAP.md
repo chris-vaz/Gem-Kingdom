@@ -50,6 +50,27 @@ Every feature should strengthen at least one of these:
 
 ---
 
+## ✅ Side release: Endless Levels (v0.2.2) - **Done**
+
+> 🎮 **Why it's fun:** unlimited levels on a fair, measured difficulty curve, a clear goal before every level, and a second chance when you're *this* close. Requested by the owner (requirements 1 and 3 below), so it was built before Milestone 2.
+
+- [x] Seeded random generator, so every level is identical every time without being stored (`SeededRandom`)
+- [x] Level generator: any level from its number, in Easy / Medium / Hard / Super Hard tiers on a sawtooth curve (`LevelGenerator`)
+- [x] Board simulator + greedy bot that measures each level's win rate (`BoardSimulator`, `LevelBot`)
+- [x] Level Lab editor tools: measure, sweep 200 levels, check determinism (`Editor/LevelLab.cs`)
+- [x] Level intro popup with goals, moves and a HARD / SUPER HARD badge (`LevelIntro` state)
+- [x] Second chance: +5 moves once per attempt; honest near-miss text
+- [x] Win streak, and saved progress (current level) between sessions (`PlayerProgress`)
+- [x] Five game-dev agent skills added to `.claude/skills/` (puzzle, procedural-gen, level-design, game-feel, game-ui-ux)
+
+🎓 **Roadmap topics:** State Machine, Board Game, *extra:* procedural generation, determinism, difficulty curves, simulation
+
+🏁 **Done when:** the Level Lab shows every tier on target and the levels are deterministic. ✅ (Easy 94%, Medium 72%, Hard 36%, Super Hard 22%)
+
+📝 **What changed and why:** [docs/milestones/v0.2.2-endless-levels.md](docs/milestones/v0.2.2-endless-levels.md) · the full plan: [docs/BIG-PICTURE.md](docs/BIG-PICTURE.md)
+
+---
+
 ## ⬜ Milestone 2: Goal Fly-in & Board Polish (v0.3)
 
 > 🎮 **Why it's fun:** Watching gems fly into the goal counter makes progress feel real, and "only 2 left!" creates near-miss tension.
@@ -59,9 +80,11 @@ Every feature should strengthen at least one of these:
 - [ ] Floating score popups where matches happen
 - [ ] Sprite mask, so new gems slide in from the board's top edge instead of appearing above it
 - [ ] "Last moves!" warning when 3 moves are left
-- [ ] Level intro banner showing the goals before play starts
+- [x] Level intro banner showing the goals before play starts *(done early, in v0.2.2)*
+- [ ] Level-complete celebration: stars burst in one by one, reward count-up. **Your first Rive animation** (see [docs/RIVE.md](docs/RIVE.md), project 3)
+- [ ] Tiny hit-stop (≈0.05 s freeze) on "Amazing!" and "Spectacular!" combos (game-feel skill)
 
-🎓 **Roadmap topics:** Bezier, Curve, Clipping, Stencil
+🎓 **Roadmap topics:** Bezier, Curve, Clipping, Stencil, Computer Animation (Rive)
 
 🏁 **Done when:** you always know how close you are to winning just by glancing at the screen.
 
@@ -89,13 +112,13 @@ Every feature should strengthen at least one of these:
 
 > 🎮 **Why it's fun:** New challenges keep the game fresh, and stars give good players a reason to replay.
 
-- [ ] Level data stored as ScriptableObjects (one asset per level)
+- [ ] Generator settings (tightness, difficulty pattern, obstacle rules) stored in a ScriptableObject, so they can be tuned in the Inspector *(was: one asset per level, which generated levels made unnecessary)*
 - [ ] 1–3 star rating per level, based on score
-- [ ] Obstacles: 🧊 **Ice** (match on top to break it), 🪨 **Stone** (break it with adjacent matches), ⛓️ **Chains** (locked gem)
+- [ ] Obstacles: 🧊 **Ice** (match on top to break it), 🪨 **Stone** (break it with adjacent matches), ⛓️ **Chains** (locked gem), placed by the generator and measured by the bot
 - [ ] Non-rectangular board shapes (holes in the grid)
 - [ ] New goal types: break all ice, collect specific gems, reach a score
-- [ ] 20 levels with a deliberate difficulty curve (easy → hard → breather → hard)
-- [ ] Progress saved between sessions (unlocked levels and stars)
+- [x] Levels with a deliberate difficulty curve (easy → hard → breather → hard) *(done early in v0.2.2: endless generated levels, measured by a bot)*
+- [ ] Progress saved between sessions *(level and win streak done in v0.2.2; stars still to do, probably in a save file)*
 
 🎓 **Roadmap topics:** Unity (ScriptableObjects, serialization), Spatial Partitioning (board masks), Game design: difficulty curves
 
@@ -172,8 +195,9 @@ Every feature should strengthen at least one of these:
 
 > 🎮 **Why it's fun:** The best match-3 games feel fair because studios test every level with bots. This keeps players in the "hard but beatable" sweet spot.
 
-- [ ] Auto-play bot that plays a level many times and reports its win rate
-- [ ] Tune all levels using bot data (target win rates per level)
+- [x] Auto-play bot that plays a level many times and reports its win rate *(done early in v0.2.2: a greedy `LevelBot`)*
+- [x] Tune all levels using bot data (target win rates per level) *(v0.2.2: target win rate per tier, Level Lab sweep)*
+- [ ] Upgrade the bot to look ahead (MCTS), so it plays more like a skilled human
 - [ ] Smarter hints that favour moves that help the level goals
 - [ ] Gentle "fairness" spawning that helps quietly when the player is stuck
 - [ ] Gem spawn probabilities that react to recent spawns
@@ -185,13 +209,37 @@ Every feature should strengthen at least one of these:
 
 ---
 
+## ⬜ Milestone 10: Ready to Sell (v1.1)
+
+> 🎮 **Why it's fun:** the last 10% that separates a good prototype from a game in the store: a smooth first five minutes, settings, haptics, music, and animation everywhere it matters.
+
+- [ ] First-time experience: a hands-on tutorial in the first 3 levels ("swap these two gems")
+- [ ] Settings screen: sound, music, vibration, **reduce screen shake** (accessibility, from the game-feel skill)
+- [ ] Haptics on phones for matches and boosters
+- [ ] Music that gets more intense in the last 5 moves
+- [ ] Rive polish: animated title logo, a reacting mascot, animated booster icons and badges
+- [ ] Analytics: where do players quit? (plus a privacy policy)
+- [ ] Decide the business model (one-time purchase, optional rewarded ads, cosmetics) following the "engaging, not manipulative" rules in [docs/BIG-PICTURE.md](docs/BIG-PICTURE.md#3-engaging-vs-manipulative-where-the-line-is)
+- [ ] Store page: icon, screenshots, a short video of a big cascade
+
+🎓 **Roadmap topics:** Computer Animation (Rive), Client Side, Server Side (analytics)
+
+🏁 **Done when:** a stranger installs it from a store page and plays 10 levels without asking you anything.
+
+---
+
 ## 🧑‍💻 Personal development requirements
 
 *Your own goals and requirements go here.*
 
 | # | Requirement | Linked milestone | Status |
 |---|---|---|:---:|
-| | *(none yet)* | | |
+| 1 | **Endless levels**, auto-generated in easy, medium and hard, like big match-3 games (no file per level) | v0.2.2, M4, M9 | ✅ v0.2.2 |
+| 2 | **More fluid animation and playability**, using **Rive** for designed animations | M2, M6, M10 | ⬜ |
+| 3 | **More "addictive" session flow**: popups that set goals, celebrate and offer second chances (engaging, not manipulative) | v0.2.2, M2, M8, M10 | 🟡 started |
+| 4 | **Commercial-quality UI/UX**, good enough to sell | M5, M6, M10 | ⬜ |
+| 5 | **Use the game-dev agent skills** ([awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)) wherever they help | all | 🟡 5 skills installed |
+| 6 | **Beginner-friendly explanations** of every change, including Rive (owner is new to game dev and to Rive) | all | 🟡 ongoing |
 
 ---
 

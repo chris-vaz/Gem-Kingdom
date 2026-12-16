@@ -20,46 +20,35 @@ namespace GemKingdom
     }
 
     /// <summary>
-    /// The settings for one level. Because it's [Serializable], you can edit levels in the
-    /// Inspector: select the "GameManager" object in the scene and expand "Levels".
+    /// The settings for one level: how many moves, which gems to collect, how many gem
+    /// colours are on the board, and how hard it is meant to be.
     ///
-    /// LATER: turn this into a ScriptableObject so each level becomes its own asset file.
+    /// Levels are no longer typed in by hand: LevelGenerator.Generate(levelNumber) builds
+    /// this from the level number, so there are as many levels as you like.
     /// </summary>
     [Serializable]
     public class LevelConfig
     {
-        public string levelName = "Level";
+        public int levelNumber = 1;
+        public string levelName = "Level 1";
+        public LevelDifficulty difficulty = LevelDifficulty.Easy;
         public int moves = 25;
+
+        /// <summary>How many gem types appear on the board (4 or 5). Fewer colours = more matches.</summary>
+        public int gemColors = GemTypes.Count;
+
         public List<GemObjective> objectives = new List<GemObjective>();
 
-        public static List<LevelConfig> CreateDefaultLevels()
+        /// <summary>The total number of gems the level asks for, across all goals.</summary>
+        public int TotalGoalGems
         {
-            return new List<LevelConfig>
+            get
             {
-                new LevelConfig
-                {
-                    levelName = "Level 1",
-                    moves = 25,
-                    objectives = { new GemObjective(GemType.Ruby, 20), new GemObjective(GemType.Sapphire, 15) }
-                },
-                new LevelConfig
-                {
-                    levelName = "Level 2",
-                    moves = 22,
-                    objectives = { new GemObjective(GemType.Emerald, 25), new GemObjective(GemType.Topaz, 25) }
-                },
-                new LevelConfig
-                {
-                    levelName = "Level 3",
-                    moves = 25,
-                    objectives =
-                    {
-                        new GemObjective(GemType.Amethyst, 25),
-                        new GemObjective(GemType.Ruby, 25),
-                        new GemObjective(GemType.Sapphire, 25)
-                    }
-                },
-            };
+                int total = 0;
+                foreach (GemObjective objective in objectives)
+                    total += objective.amount;
+                return total;
+            }
         }
     }
 }
