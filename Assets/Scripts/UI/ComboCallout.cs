@@ -83,7 +83,7 @@ namespace GemKingdom
 
         void Update()
         {
-            age += Time.deltaTime;
+            age += Time.unscaledDeltaTime; // real time: keeps animating during a hit-stop
             float total = PopInTime + HoldTime + FadeTime;
             if (age >= total)
             {

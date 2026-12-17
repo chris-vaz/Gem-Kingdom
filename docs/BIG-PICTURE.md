@@ -109,16 +109,16 @@ Scored against the [design pillars in ROADMAP.md](../ROADMAP.md#-what-makes-a-ma
 
 This is the existing [ROADMAP.md](../ROADMAP.md) with your new requirements folded in. The order matters: each step makes the next one more valuable.
 
-### Next up: Milestone 2, "Goal Fly-in & Board Polish" (+ celebrations)
+### ✅ Done in v0.3: Milestone 2, "Goal Fly-in & Board Polish" (+ celebrations)
 *Makes every match visibly move you towards the goal.*
 - Matched goal gems **fly along a curve** into the goal counter, which pulses as each arrives
 - **Floating score numbers** where matches happen
 - A **sprite mask** so new gems slide in from the board's top edge
-- "**5 moves left!**" warning
-- A **level-complete celebration**: stars burst in, confetti, a reward count-up. *A perfect first Rive project* (section 7)
+- "**Only 3 moves left!**" warning, with a heartbeat on the moves counter
+- A **level-complete celebration**: stars burst in, a reward count-up. *Built in Rive* (section 7, and [RIVE.md](RIVE.md))
 - Small **hit-stop** (a 0.05 s freeze) on huge combos, from the game-feel skill, to make them land harder
 
-### Milestone 3, "Boosters": the heart of the genre
+### Next up: Milestone 3, "Boosters": the heart of the genre
 Rockets (match 4), bombs (L/T shapes), rainbow gems (match 5), and booster + booster combos. This is where *surprise rewards* and *mastery* come from. The puzzle skill's advice applies directly: decide the special piece **before** clearing, from the match shape and the swapped cell.
 
 ### Milestone 4, "Levels, Stars & Obstacles"
@@ -169,7 +169,7 @@ Some skills in that repo are worth adding later: `save-systems` (Milestone 4's s
 **Rive** is a tool for making smooth, interactive vector animations (an *editor* where you draw and animate) plus a small *runtime* that plays them inside Unity. Its superpower is the **state machine**: an animation that reacts to the game (idle → pressed → celebrate) without you writing animation code.
 
 **Where Rive is great in Gem Kingdom:**
-- The **level-complete celebration** (stars bursting in one by one, a ribbon unrolling)
+- The **level-complete celebration** (stars bursting in one by one, a ribbon unrolling): ✅ designed in v0.3
 - **Animated buttons** and the logo on the title screen
 - A **mascot** character that reacts (cheers on big combos, looks worried at 3 moves left)
 - **Booster icons** and **badges** that feel alive
@@ -177,7 +177,9 @@ Some skills in that repo are worth adding later: `save-systems` (Milestone 4's s
 
 **Where it isn't the right tool:** the 64 gems on the board. Their falling, bouncing and shattering are driven by game physics in code (Milestone 1), which is more flexible and much cheaper than 64 separate Rive animations.
 
-Rive is new to you as well, so it has its own beginner's guide: **[RIVE.md](RIVE.md)**. It explains the concepts, how to make your first file, and how we'll connect it to the game.
+**How we use it (no paid plan):** on Rive's free plan, a published Rive file shows a "RIVE" splash when it plays. So we use Rive to **design** and test animations, then play them with **our own C# code** (the win celebration's copy is `WinCelebration`). No Rive file or runtime ships with the game, so there is no splash. The cost: each design is copied into code by hand, which suits a handful of polished moments, not hundreds.
+
+Rive is new to you as well, so it has its own beginner's guide: **[RIVE.md](RIVE.md)**. It explains every part of the celebration we designed, how it was copied into C#, and exercises to try in the Rive Editor.
 
 ---
 
@@ -187,8 +189,8 @@ Here's a suggested order that keeps you building, not just reading:
 
 1. **Understand what exists.** Read GUIDE.md chapters 5, 6, 12 and 22. Then do v0.2.2 [exercises](milestones/v0.2.2-endless-levels.md) 1 and 2 (no new code, just experiments).
 2. **Change something small.** M1 exercises 1–4 and v0.2.2 exercise 3. This is where 📖 becomes 🛠️.
-3. **Learn Rive basics** in parallel (RIVE.md, steps 1–3): it's a different, visual skill, a nice break from code.
-4. **Build Milestone 2 together** with Claude: Bezier curves for the fly-in, and your first Rive celebration.
+3. **Learn Rive basics** in parallel ([RIVE.md](RIVE.md), then its exercises in the Rive Editor): it's a different, visual skill, a nice break from code.
+4. **Study Milestone 2** (done in v0.3): Bezier curves for the fly-in, clipping with a mask, and the celebration (designed in Rive, played by keyframe tracks in C#). Its [exercises](milestones/M2-goal-flyin.md) turn them into 🛠️.
 5. **Build boosters (Milestone 3).** This is the biggest jump in fun, and it teaches state machines and intersection tests properly.
 6. **Get it on a phone (Milestone 5)** and watch real people play.
 

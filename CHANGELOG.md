@@ -2,6 +2,31 @@
 
 All notable changes to Gem Kingdom are listed here.
 
+## [0.3.0] - 2026-12-17: Milestone 2, Goal Fly-in & Board Polish
+
+You can see how close you are to winning at a glance, and winning plays a celebration designed in Rive. See [docs/milestones/M2-goal-flyin.md](docs/milestones/M2-goal-flyin.md) and, for Rive, [docs/RIVE.md](docs/RIVE.md).
+
+### Added
+- Goal gems fly along a curved quadratic Bezier arc into their goal counter (`GoalFlyer`, `Bezier`); the counter shows remaining + in-flight gems, so it ticks down and bounces as each one lands, with a rising tick sound
+- Floating "+N" score popups where matches happen, coloured by cascade step (`FloatingScore`)
+- A `SpriteMask` over the board, so new gems slide in from behind its top edge (`BoardManager.CreateGemMask`)
+- "Only 3 moves left!" / "Last move!" warning ribbon and sound, and a heartbeat pulse on the moves counter (`MovesWarning`, `GameManager.LowMovesReached`, Inspector: Low Moves Warning)
+- Hit-stop: a 0.05 s freeze on "Amazing!" and 0.08 s on "Spectacular!" combos (`HitStop`, the only script that changes `Time.timeScale`)
+- Level-complete celebration: sunburst, springy ribbon with the level number, and 1–3 stars that slam into their sockets. **Designed in Rive** (`Rive/win_stars.rml`) and **played by our own C# copy** (`WinCelebration`, with keyframe tracks in `KeyframeTrack` and art painted by `CelebrationArt`), so the game ships no Rive runtime and shows no Rive splash. Each landing star fires `WinCelebration.StarLanded`, which plays a chord note
+- Star rating on win (`GameManager.StarsEarned`): a provisional moves-left rule, to be replaced in Milestone 4
+- The win popup's score counts up from 0 (ease-out-cubic), and the popup waits for flying gems to land
+- `GameManager` events `GoalGemCollected` and `LowMovesReached`; sounds `GoalTick`, `Star`, `Warning`; easing `EaseInCubic`, `EaseInOutCubic`, `CubicBezier`, `ElasticOut`
+- The `Rive/` design project for the Rive command-line tool (not used by the game build)
+- `docs/milestones/M2-goal-flyin.md`, a rewritten beginner's `docs/RIVE.md` (including how the design was copied into C#), GUIDE chapter 23, and pictures in `docs/images/m2/`
+
+### Changed
+- Camera shake, combo callouts and all new UI effects run on unscaled time, so they keep moving during hit-stop
+- GUIDE chapters 23–27 are now 24–28
+
+### Fixed
+- In the Unity editor, every board gem could be drawn with the same picture (for example an all-green board) once gems used the SpriteMask. A Unity 6.7 editor rendering bug; avoided by packing all five gems into one sprite atlas (`GemSpriteFactory.CreateGemAtlas`)
+- The celebration no longer shows Rive's free-plan "RIVE" splash: it first played a published `.riv` file through Rive's Unity runtime, and now plays our own C# copy of the same design (the Rive package was removed)
+
 ## [0.2.2] - 2026-12-16: Endless Levels
 
 Unlimited generated levels with bot-measured difficulty, plus a session flow that keeps players going. See [docs/milestones/v0.2.2-endless-levels.md](docs/milestones/v0.2.2-endless-levels.md).

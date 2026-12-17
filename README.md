@@ -9,7 +9,7 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 ![Unity](https://img.shields.io/badge/Unity-6000.7.0f1-black?logo=unity)
 ![C#](https://img.shields.io/badge/C%23-.NET-512BD4?logo=csharp&logoColor=white)
 ![Render Pipeline](https://img.shields.io/badge/URP-2D-blue)
-![Status](https://img.shields.io/badge/status-prototype%20v0.2.2-orange)
+![Status](https://img.shields.io/badge/status-prototype%20v0.3-orange)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 <img src="Screenshots/pc-title.png" alt="Gem Kingdom title screen" width="720">
@@ -18,7 +18,14 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 
 ---
 
-## ✨ Features (v0.2.2)
+## ✨ Features (v0.3)
+
+- **Goal gems fly into their counters** along curved arcs, and each counter ticks down and bounces as they land
+- **Level-complete celebration designed in [Rive](docs/RIVE.md)** and played by our own C# timeline code (no Rive splash): a spinning sunburst, a springy ribbon and **1–3 stars** that slam into place, with the score counting up
+- **"+80" score popups** where you match, **"Only 3 moves left!"** warning with a heartbeat on the moves counter
+- **Hit-stop**: a split-second freeze on "Amazing!" and "Spectacular!" combos
+- New gems **slide in from behind the board's edge** (a sprite mask)
+
 
 - **Endless levels**: every level is generated from its number (no level files), in **Easy, Medium, Hard and Super Hard** on a sawtooth difficulty curve
 - **Difficulty measured by a bot**: an auto-play bot plays every level 100 times, and the tiers are tuned to target win rates (**Gem Kingdom → Level Lab** in the editor)
@@ -45,8 +52,10 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 | Playing on PC | Combos & shattering gems |
 |:---:|:---:|
 | <img src="Screenshots/pc-start.png" width="400"> | <img src="Screenshots/pc-combo.png" width="400"> |
-| **Level complete** | **Phone: title & playing** |
-| <img src="Screenshots/pc-level-complete.png" width="400"> | <img src="Screenshots/phone-title.png" width="180"> <img src="Screenshots/phone-playing.png" width="180"> |
+| **Level complete (star celebration)** | **Phone: title & playing** |
+| <img src="docs/images/m2/game-win-celebration.png" width="220"> | <img src="Screenshots/phone-title.png" width="180"> <img src="Screenshots/phone-playing.png" width="180"> |
+| **Goal gems flying to their counter** | **"Only 3 moves left!"** |
+| <img src="docs/images/m2/game-goal-flyers.png" width="220"> | <img src="docs/images/m2/game-moves-warning.png" width="220"> |
 
 ---
 
@@ -91,10 +100,13 @@ A match-3 puzzle game made with Unity 6. It's a side project for learning game d
 Branding/                       logo (logo.png 2000×1200 transparent, logo.svg editable source)
 docs/GUIDE.md                   📘 beginner's guide: how the whole game works, concept by concept
 docs/BIG-PICTURE.md             🧭 how match-3 games keep players, where Gem Kingdom is, and the plan
-docs/RIVE.md                    🎞️ Rive for beginners, and how it will plug into the game
+docs/RIVE.md                    🎞️ Rive from zero: how the win celebration was designed, and copied into C#
+docs/images/                    pictures used by the docs
 docs/milestones/                what changed in each milestone and why (beginner-friendly notes)
 Screenshots/                    images used in this README
 .claude/skills/                 game-dev agent skills Claude Code uses on this project
+Rive/                           the Rive design: win_stars.rml (the celebration as text), rive.yaml, fonts/
+                                (Rive/build/ is generated and not in git)
 Assets/
 ├── Scenes/Game.unity           the only scene: camera, Global Light 2D, GameManager, Board, GameUI
 ├── Settings/                   URP settings (UniversalRP.asset + Renderer2D.asset)
@@ -104,7 +116,7 @@ Assets/
 ├── Editor/LevelLab.cs          editor menu "Gem Kingdom → Level Lab": bot sweeps and difficulty reports
 └── Scripts/
     ├── Core/
-    │   ├── GameManager.cs      the referee: menu, level, moves, score, goals, win/lose
+    │   ├── GameManager.cs      the referee: menu, level, moves, score, goals, stars, win/lose
     │   ├── GameSettings.cs     player settings saved between sessions (sound on/off)
     │   ├── PlayerProgress.cs   saved progress: current level and win streak
     │   ├── GameInfo.cs         the version number shown on the title screen
@@ -117,7 +129,8 @@ Assets/
     ├── Feel/
     │   ├── GemShard.cs         flying, spinning shards when a gem shatters
     │   ├── CameraShake.cs      trauma-based screen shake on combos
-    │   └── GameFeelBootstrap.cs adds the sound and shake systems at startup
+    │   ├── HitStop.cs          a tiny freeze on huge combos (the only script that changes Time.timeScale)
+    │   └── GameFeelBootstrap.cs adds the sound, shake and hit-stop systems at startup
     ├── Audio/
     │   ├── SoundSynth.cs       makes every sound effect with maths (no audio files)
     │   └── SoundManager.cs     plays sounds when board and game events happen
@@ -140,7 +153,14 @@ Assets/
         ├── UiSpring.cs         springy scale animation (Hooke's law)
         ├── ButtonJuice.cs      squash on press, wobble on release, click sound
         ├── UiPopIn.cs          pop-in animation for windows
-        ├── Easing.cs           easing curves (smoothstep, ease-out-back...)
+        ├── Easing.cs           easing curves (smoothstep, ease-out-back, cubic-bezier, elastic...)
+        ├── Bezier.cs           the Bezier curve formula used by flying gems
+        ├── GoalFlyer.cs        a goal gem flying on a curve into its counter
+        ├── FloatingScore.cs    "+80" popups where matches happen
+        ├── MovesWarning.cs     the "Only 3 moves left!" ribbon
+        ├── WinCelebration.cs   the win celebration (designed in Rive): builds and plays it
+        ├── KeyframeTrack.cs    a tiny timeline: keyframes with hold, linear, cubic and elastic curves
+        ├── CelebrationArt.cs   paints the celebration's stars, ribbon and sunburst with SDFs
         └── ComboCallout.cs     the bouncy "Great!" words
 ```
 
@@ -189,10 +209,11 @@ Select an object in the **Hierarchy** and edit it in the **Inspector**:
 
 | Object | What you can change |
 |---|---|
-| **GameManager** | `Bonus Points Per Move Left`, `Extra Moves On Continue`, `Continues Per Level`, `Debug Start Level` (jump to any level for testing; 0 = normal) |
+| **GameManager** | `Low Moves Warning` (when "Only N moves left!" appears), `Bonus Points Per Move Left`, `Extra Moves On Continue`, `Continues Per Level`, `Debug Start Level` (jump to any level for testing; 0 = normal) |
 | **Board** | Board width/height, gem size, cell colours, animation speeds, hint delay, gravity and bounciness, points per gem and 4/5-line bonuses |
 | **Main Camera** | Padding around the board, background colours, screen shake intensity (0 = off) |
 | **SoundManager** | Volume (mute with the in-game speaker button) |
+| **HitStop** | How long "Amazing!" and "Spectacular!" freeze the board, and how frozen (`Frozen Speed`) |
 
 > ⚠️ Changes made **while in Play mode are lost** when you stop. Edit when not playing.
 
@@ -209,7 +230,7 @@ The full plan, with tasks, design goals and what each milestone teaches, is in [
 | 0. Playable Prototype | v0.1 | Board, matching, cascades, goals, 3 levels | ✅ |
 | 1. Gem Juice | v0.2 | Gravity, bounce, shatter effects, combos, sound | ✅ |
 | *Endless Levels (side release)* | v0.2.2 | Generated levels in 4 difficulty tiers, bot-measured; intro popup, second chance, streaks | ✅ |
-| 2. Goal Fly-in & Board Polish | v0.3 | Gems fly to goals, score popups, board mask | ⬜ |
+| 2. Goal Fly-in & Board Polish | v0.3 | Gems fly to goals, score popups, board mask, hit-stop, star celebration (designed in Rive) | ✅ |
 | 3. Boosters | v0.4 | Rockets, bombs, rainbow gems, booster combos | ⬜ |
 | 4. Levels, Stars & Obstacles | v0.5 | 3-star ratings, ice/stone/chains, board shapes, saving stars | ⬜ |
 | 5. Play Anywhere | v0.6 | WebGL + Android builds | ⬜ |
@@ -223,7 +244,7 @@ The full plan, with tasks, design goals and what each milestone teaches, is in [
 
 Read [**docs/GUIDE.md**](docs/GUIDE.md). It explains how Gem Kingdom works from the ground up: Unity basics, the game loop, how gems fall and bounce, how sounds are made from maths, how the UI is built, and every script, in plain language.
 
-For the bigger picture (how match-3 games keep players coming back, and the plan for Gem Kingdom), read [**docs/BIG-PICTURE.md**](docs/BIG-PICTURE.md). For animations, there's a beginner's guide to [**Rive**](docs/RIVE.md).
+For the bigger picture (how match-3 games keep players coming back, and the plan for Gem Kingdom), read [**docs/BIG-PICTURE.md**](docs/BIG-PICTURE.md). For animations, [**docs/RIVE.md**](docs/RIVE.md) explains Rive from zero using the win celebration we built.
 
 ## 🎓 Learning Roadmap
 
@@ -231,7 +252,7 @@ This project is also how I'm learning game development. [**LEARNING.md**](LEARNI
 
 ## 📝 Practice Exercises
 
-Each milestone's notes in [docs/milestones/](docs/milestones/) end with hands-on exercises tied to the [learning roadmap](LEARNING.md). Start with [Milestone 1's exercises](docs/milestones/M1-gem-juice.md) (spinning pops, bouncy shards, a landing sound...), then [Endless Levels' exercises](docs/milestones/v0.2.2-endless-levels.md) (your own difficulty curve, a smarter bot...).
+Each milestone's notes in [docs/milestones/](docs/milestones/) end with hands-on exercises tied to the [learning roadmap](LEARNING.md). Start with [Milestone 1's exercises](docs/milestones/M1-gem-juice.md) (spinning pops, bouncy shards, a landing sound...), then [Endless Levels' exercises](docs/milestones/v0.2.2-endless-levels.md) (your own difficulty curve, a smarter bot...) and [Milestone 2's](docs/milestones/M2-goal-flyin.md) (Bezier curves, clipping, and changing the Rive celebration in the Rive Editor).
 
 Some general warm-ups, roughly from easiest to hardest:
 

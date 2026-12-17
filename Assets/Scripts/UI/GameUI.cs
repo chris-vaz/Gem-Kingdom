@@ -10,10 +10,12 @@ namespace GemKingdom
     /// Builds and updates everything on screen while playing:
     ///   - top bar (HUD): moves left, the level's goals under a ribbon, and the score
     ///   - bottom bar: home, sound and restart buttons
+    ///   - effects over the board: collected goal gems flying to their counter (GoalFlyer),
+    ///     "+120" score popups (FloatingScore), the "Only 3 moves left!" banner (MovesWarning)
     ///   - combo callouts ("Great!") when the board reports a big moment
     ///   - a "HARD LEVEL" / "SUPER HARD" badge under the goals on hard levels
     ///   - the level intro popup (level number, difficulty, goals, moves, Play!)
-    ///   - the popup when a level is won (win streak) or lost (+5 moves second chance)
+    ///   - the popup when a level is won (star celebration, win streak) or lost (+5 moves)
     ///   - the title screen (see TitleScreen.cs), drawn on top of everything
     ///
     /// The UI is built from code using UiKit, so the project works without any prefabs.
@@ -26,6 +28,10 @@ namespace GemKingdom
         static readonly Vector2 ReferenceResolution = new Vector2(1080, 1920);
         const float HudWidth = 1040f;
         const float HudPanelHeight = 240f;
+        const float WinRevealDelay = 0.35f;   // pause between the last goal gem landing and the win popup
+        const float HeartbeatInterval = 0.65f; // the moves counter's pulse on the last few moves
+        const float ScoreCountDelay = 0.4f;    // the win popup's score starts rolling up after this...
+        const float ScoreCountTime = 1.1f;     // ...and takes this long to reach the final score
 
         [SerializeField] GameManager gameManager;
         [SerializeField] BoardManager board;
@@ -49,8 +55,23 @@ namespace GemKingdom
         // Bottom bar
         Image soundIcon;
 
+        // Effects layer (flying gems, score popups, warning banner): above the HUD, below popups
+        RectTransform fxLayer;
+        MovesWarning movesWarning;
+        int flyersInFlight;
+        int flyerGeneration;    // goes up each time the goals are rebuilt, so old flyers are ignored
+        int launchFrame = -1;
+        int launchIndex;
+        float lastArrivalTime;
+        float wonTime;
+        float nextHeartbeat;
+
         // Popup
         GameObject endPopup;
+        RectTransform endRibbon;
+        WinCelebration celebration;
+        string winStreakLine = "";
+        float scoreCountStart = -1f; // when the win score starts rolling up; -1 = not counting
         Text endTitle;
         Text endBody;
         Button endPrimaryButton;
@@ -72,6 +93,8 @@ namespace GemKingdom
         class GoalView
         {
             public GemObjective Objective;
+            public RectTransform Icon;  // where flying gems land
+            public int InFlight;        // gems on their way here: the counter waits for them
             public Text Count;
             public Image Check;
             public UiSpring Spring;
@@ -88,6 +111,8 @@ namespace GemKingdom
             BuildCanvas();
             BuildHud();
             BuildBottomBar();
+            fxLayer = UiKit.Rect("Effects", canvasRoot, Vector2.zero, Vector2.one);
+            movesWarning = MovesWarning.Create(fxLayer);
             comboCallout = ComboCallout.Create(canvasRoot, UiKit.Font);
             BuildEndPopup();
             BuildIntroPopup();
@@ -101,6 +126,8 @@ namespace GemKingdom
             {
                 gameManager.Changed += Refresh;
                 gameManager.StateChanged += OnStateChanged;
+                gameManager.GoalGemCollected += OnGoalGemCollected;
+                gameManager.LowMovesReached += OnLowMovesReached;
             }
             if (board != null)
                 board.MatchesCleared += OnMatchesCleared;
@@ -113,6 +140,8 @@ namespace GemKingdom
             {
                 gameManager.Changed -= Refresh;
                 gameManager.StateChanged -= OnStateChanged;
+                gameManager.GoalGemCollected -= OnGoalGemCollected;
+                gameManager.LowMovesReached -= OnLowMovesReached;
             }
             if (board != null)
                 board.MatchesCleared -= OnMatchesCleared;
@@ -122,9 +151,79 @@ namespace GemKingdom
         void OnMatchesCleared(MatchClearInfo info)
         {
             comboCallout.Show(info.ComboLevel);
+            FloatingScore.Show(fxLayer, WorldToCanvas(info.Center) + new Vector2(0f, 30f), info.Points, info.Cascade);
         }
 
-        void OnStateChanged(GameState state) => Refresh();
+        void OnStateChanged(GameState state)
+        {
+            if (state == GameState.Won)
+                wonTime = Time.unscaledTime;
+            if (state != GameState.Playing)
+                movesWarning.Hide();
+            Refresh();
+        }
+
+        void OnLowMovesReached(int movesLeft)
+        {
+            movesWarning.Show(movesLeft);
+            movesSpring.Kick(9f);
+        }
+
+        // ---------------------------------------------------------------- goal gems flying in
+
+        /// <summary>
+        /// A goal gem was collected: launch a copy of it from the board to its goal counter.
+        /// The counter shows "remaining + still flying", so it only ticks down when a gem lands.
+        /// </summary>
+        void OnGoalGemCollected(GemType type, Vector3 worldPosition)
+        {
+            GoalView goal = goalViews.Find(g => g.Objective.gemType == type);
+            if (goal == null)
+                return;
+
+            // Gems collected in the same frame leave one after another, a few hundredths of a
+            // second apart, so they stream into the counter like a little parade.
+            launchIndex = Time.frameCount == launchFrame ? launchIndex + 1 : 0;
+            launchFrame = Time.frameCount;
+
+            goal.InFlight++;
+            flyersInFlight++;
+            int generation = flyerGeneration;
+            GoalFlyer.Launch(fxLayer, GemSpriteFactory.GetGemSprite(type), WorldToCanvas(worldPosition), GemSizeOnCanvas(),
+                goal.Icon, 0.035f * launchIndex, () => OnFlyerArrived(goal, generation));
+        }
+
+        void OnFlyerArrived(GoalView goal, int generation)
+        {
+            if (generation != flyerGeneration)
+                return; // it belonged to a level that's already gone
+
+            goal.InFlight = Mathf.Max(0, goal.InFlight - 1);
+            flyersInFlight = Mathf.Max(0, flyersInFlight - 1);
+            lastArrivalTime = Time.unscaledTime;
+            Refresh();
+        }
+
+        /// <summary>
+        /// Converts a world position (on the board) into a position on the effects layer.
+        /// World -> screen pixels (the camera) -> canvas units (the canvas scaler).
+        /// </summary>
+        Vector2 WorldToCanvas(Vector3 worldPosition)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+                return Vector2.zero;
+            Vector2 screen = cam.WorldToScreenPoint(worldPosition);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(fxLayer, screen, null, out Vector2 local);
+            return local;
+        }
+
+        /// <summary>How big one gem looks on screen, in canvas units (one cell, minus the gap).</summary>
+        float GemSizeOnCanvas()
+        {
+            float cell = WorldToCanvas(board.CellToWorld(1, 0)).x - WorldToCanvas(board.CellToWorld(0, 0)).x;
+            return cell * 0.86f;
+        }
 
         // ---------------------------------------------------------------- refresh
 
@@ -146,14 +245,15 @@ namespace GemKingdom
 
             foreach (GoalView goal in goalViews)
             {
-                int remaining = gameManager.GetRemaining(goal.Objective);
-                if (goal.LastRemaining >= 0 && remaining < goal.LastRemaining)
-                    goal.Spring.Kick(remaining == 0 ? 9f : 4f); // a bigger punch when the goal is done
-                goal.LastRemaining = remaining;
+                // Gems still flying haven't "arrived" yet, so the counter doesn't count them yet.
+                int shown = gameManager.GetRemaining(goal.Objective) + goal.InFlight;
+                if (goal.LastRemaining >= 0 && shown < goal.LastRemaining)
+                    goal.Spring.Kick(shown == 0 ? 9f : 4f); // a bigger punch when the goal is done
+                goal.LastRemaining = shown;
 
-                goal.Count.text = remaining.ToString();
-                goal.Count.enabled = remaining > 0;
-                goal.Check.enabled = remaining == 0;
+                goal.Count.text = shown.ToString();
+                goal.Count.enabled = shown > 0;
+                goal.Check.enabled = shown == 0;
             }
 
             // A new level starts the score at 0 straight away instead of counting down.
@@ -180,6 +280,29 @@ namespace GemKingdom
                     scoreSpring.Kick(1.5f);
             }
             scoreText.text = Mathf.RoundToInt(displayedScore).ToString("N0");
+
+            // Heartbeat: on the last few moves the moves counter keeps pulsing, like a pulse
+            // speeding up in a tense film scene. It stops when the level ends.
+            int moves = gameManager.MovesLeft;
+            if (gameManager.IsPlaying && moves > 0 && moves <= gameManager.LowMovesWarning && Time.unscaledTime >= nextHeartbeat)
+            {
+                movesSpring.Kick(3.5f);
+                nextHeartbeat = Time.unscaledTime + HeartbeatInterval;
+            }
+
+            // The win popup waits until the last goal gem has landed in its counter.
+            if (gameManager.State == GameState.Won && !endPopup.activeSelf)
+                RefreshEndPopup();
+
+            // Reward count-up: the win popup's score rolls up from 0 while the stars pop in,
+            // fast at first and slowing as it lands (ease-out), like a slot machine settling.
+            if (scoreCountStart >= 0f && endPopup.activeSelf && Time.unscaledTime >= scoreCountStart)
+            {
+                float t = (Time.unscaledTime - scoreCountStart) / ScoreCountTime;
+                endBody.text = WinBody(Mathf.RoundToInt(gameManager.Score * Easing.EaseOutCubic(t)));
+                if (t >= 1f)
+                    scoreCountStart = -1f;
+            }
         }
 
         void RefreshEndPopup()
@@ -188,13 +311,19 @@ namespace GemKingdom
             {
                 case GameState.Won:
                 {
+                    // Let the last goal gems land in their counters first, then celebrate.
+                    float settled = Mathf.Max(wonTime, lastArrivalTime) + WinRevealDelay;
+                    if (flyersInFlight > 0 || Time.unscaledTime < settled)
+                        return; // Update() calls us again until it's time
+
                     // A win streak gives players something to protect: "just one more" to keep it going.
                     int streak = PlayerProgress.WinStreak;
-                    string streakLine = streak >= 2 ? $"\n<color=#FFD34A>Win streak: {streak}!</color>" : "";
-                    ShowPopup("Level Complete!",
-                        $"Score: {gameManager.Score:N0}\n<size=38>includes {gameManager.MoveBonus:N0} bonus for moves left</size>{streakLine}",
+                    winStreakLine = streak >= 2 ? $"\n<color=#FFD34A>Win streak: {streak}!</color>" : "";
+                    bool shown = ShowPopup("Level Complete!", WinBody(0),
                         $"Level {gameManager.CurrentLevelNumber + 1}", gameManager.NextLevel,
-                        "Home", gameManager.ShowMenu);
+                        "Home", gameManager.ShowMenu, celebrate: true);
+                    if (shown)
+                        scoreCountStart = Time.unscaledTime + ScoreCountDelay; // Update() rolls the score up
                     break;
                 }
 
@@ -222,15 +351,26 @@ namespace GemKingdom
                     break;
 
                 default:
-                    endPopup.SetActive(false);
+                    if (endPopup.activeSelf)
+                    {
+                        if (celebration != null)
+                            celebration.Stop(); // hide the stars, ready to replay next win
+                        endPopup.SetActive(false);
+                    }
                     break;
             }
         }
 
-        void ShowPopup(string title, string body, string primary, UnityAction primaryAction, string secondary, UnityAction secondaryAction)
+        string WinBody(int score) =>
+            $"Score: {score:N0}\n<size=38>includes {gameManager.MoveBonus:N0} bonus for moves left</size>{winStreakLine}";
+
+        /// <summary>Shows the end-of-level popup. Returns false if it was already showing.</summary>
+        bool ShowPopup(string title, string body, string primary, UnityAction primaryAction, string secondary, UnityAction secondaryAction,
+            bool celebrate = false)
         {
             if (endPopup.activeSelf)
-                return; // already showing (Refresh runs often); don't restart its entrance animation
+                return false; // already showing (Refresh runs often); don't restart its entrance animation
+            scoreCountStart = -1f; // no count-up unless the caller asks for one
 
             endTitle.text = title;
             endBody.text = body;
@@ -238,7 +378,15 @@ namespace GemKingdom
             endSecondaryLabel.text = secondary;
             SetButtonAction(endPrimaryButton, primaryAction);
             SetButtonAction(endSecondaryButton, secondaryAction);
+
+            // A win gets the star celebration (its own ribbon + stars) instead of the plain ribbon title.
+            endRibbon.gameObject.SetActive(!celebrate);
+            celebration.gameObject.SetActive(celebrate);
+
             endPopup.SetActive(true); // UiPopIn plays the entrance animation in its OnEnable
+            if (celebrate)
+                celebration.Play(gameManager.StarsEarned, $"LEVEL {gameManager.CurrentLevelNumber} COMPLETE!");
+            return true;
         }
 
         void RefreshIntroPopup()
@@ -373,6 +521,10 @@ namespace GemKingdom
                 Destroy(child.gameObject);
             goalViews.Clear();
 
+            // Any gems still flying belong to the old goals: forget them.
+            flyerGeneration++;
+            flyersInFlight = 0;
+
             foreach (GemObjective objective in level.objectives)
             {
                 RectTransform entry = UiKit.Rect($"Goal {objective.gemType}", objectivesRow, Vector2.zero, Vector2.one);
@@ -393,7 +545,7 @@ namespace GemKingdom
                 Image check = UiKit.AddImage(checkRect, UiKit.Sprite("icon_check"));
                 check.enabled = false;
 
-                goalViews.Add(new GoalView { Objective = objective, Count = count, Check = check, Spring = spring });
+                goalViews.Add(new GoalView { Objective = objective, Icon = iconRect, Count = count, Check = check, Spring = spring });
             }
 
             builtObjectivesFor = level;
@@ -424,9 +576,9 @@ namespace GemKingdom
             box.gameObject.AddComponent<UiPopIn>().Configure(duration: 0.4f, delay: 0.05f, startScale: 0.5f);
             UiKit.AddImage(UiKit.Rect("Panel", box, Vector2.zero, Vector2.one), UiKit.Sprite("panel"), sliced: true);
 
-            RectTransform ribbon = UiKit.Box("Ribbon", box, new Vector2(0.5f, 1f), new Vector2(820f, 190f), new Vector2(0f, -10f));
-            UiKit.AddImage(ribbon, UiKit.Sprite("ribbon"), sliced: true);
-            endTitle = UiKit.Label("Title", ribbon, new Vector2(0.15f, 0.22f), new Vector2(0.85f, 0.86f), "", 74, UiKit.Cream);
+            endRibbon = UiKit.Box("Ribbon", box, new Vector2(0.5f, 1f), new Vector2(820f, 190f), new Vector2(0f, -10f));
+            UiKit.AddImage(endRibbon, UiKit.Sprite("ribbon"), sliced: true);
+            endTitle = UiKit.Label("Title", endRibbon, new Vector2(0.15f, 0.22f), new Vector2(0.85f, 0.86f), "", 74, UiKit.Cream);
 
             endBody = UiKit.Label("Body", box, new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.78f), "", 60, UiKit.Cream);
             endBody.supportRichText = true;
@@ -438,6 +590,12 @@ namespace GemKingdom
             endSecondaryButton = UiKit.TextButton("SecondaryButton", box, new Vector2(0.5f, 0f), new Vector2(420f, 120f), "", "button_purple", null,
                 new Vector2(0f, 110f));
             endSecondaryLabel = endSecondaryButton.GetComponentInChildren<Text>();
+
+            // The star celebration (designed in Rive, played by WinCelebration): its 720x640
+            // "artboard" is scaled 1.25x to 900x800. Its top edge sits 560 units above the box, so
+            // its ribbon lands where the plain ribbon was and the stars rise above the panel.
+            celebration = WinCelebration.Create(box, 1.25f, new Vector2(0f, 560f));
+            celebration.gameObject.SetActive(false);
 
             endPopup.SetActive(false);
         }

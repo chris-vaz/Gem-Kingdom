@@ -50,6 +50,8 @@ namespace GemKingdom
         {
             spriteRenderer = GetComponent<SpriteRenderer>();
             spriteRenderer.sprite = GemSpriteFactory.GetGemSprite(type);
+            // Only draw inside the board's SpriteMask, so new gems slide in from the top edge.
+            spriteRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
             Type = type;
             GridPosition = gridPosition;
             baseScale = scale;

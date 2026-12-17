@@ -80,7 +80,7 @@ namespace GemKingdom
             }
 
             float shake = trauma * trauma * intensity;
-            float time = Time.time * frequency;
+            float time = Time.unscaledTime * frequency;
 
             // PerlinNoise returns a smooth value between 0 and 1; "* 2 - 1" turns it into -1..1.
             // Each axis reads the noise at a different place (seed, seed + 1...) so they move independently.
@@ -91,7 +91,8 @@ namespace GemKingdom
             transform.position += new Vector3(offsetX, offsetY, 0f);
             transform.rotation = Quaternion.Euler(0f, 0f, roll);
 
-            trauma = Mathf.Max(0f, trauma - recoveryPerSecond * Time.deltaTime);
+            // Real (unscaled) time: the shake keeps settling even while a hit-stop freezes the game.
+            trauma = Mathf.Max(0f, trauma - recoveryPerSecond * Time.unscaledDeltaTime);
         }
     }
 }

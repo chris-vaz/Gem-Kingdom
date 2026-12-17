@@ -208,6 +208,30 @@ namespace GemKingdom
                     cell.sortingOrder = -4;
                 }
             }
+
+            CreateGemMask();
+        }
+
+        /// <summary>
+        /// A SpriteMask the size of the board. Gems are set to "visible inside mask" (see Gem.Init),
+        /// so a new gem spawned above the board is invisible until it slides in past the top edge,
+        /// as if it came out of the board instead of appearing in the air.
+        ///
+        /// How it works: the GPU has a "stencil buffer", a hidden layer of numbers with one
+        /// number per pixel. The mask writes "1" wherever its sprite covers the screen, then each
+        /// gem pixel is only drawn where the stencil says 1. That is CLIPPING with a STENCIL.
+        /// The mask's sprite itself is never drawn.
+        /// </summary>
+        void CreateGemMask()
+        {
+            var mask = new GameObject("GemMask", typeof(SpriteMask)).GetComponent<SpriteMask>();
+            mask.transform.SetParent(transform, false);
+
+            // A plain 1x1 world-unit square, stretched to the board (plus a hair of margin so
+            // bouncing or popping gems on the edge rows aren't shaved off).
+            Texture2D white = Texture2D.whiteTexture;
+            mask.sprite = Sprite.Create(white, new Rect(0, 0, white.width, white.height), new Vector2(0.5f, 0.5f), white.width);
+            mask.transform.localScale = new Vector3(BoardWorldSize.x + 0.12f, BoardWorldSize.y + 0.12f, 1f);
         }
 
         // ------------------------------------------------------------------ coordinates
@@ -322,7 +346,7 @@ namespace GemKingdom
                     if (gem == null)
                         continue;
 
-                    gameManager.CollectGem(gem.Type);
+                    gameManager.CollectGem(gem.Type, gem.transform.position);
                     gem.Pop();
                     grid[cell.x, cell.y] = null;
                 }

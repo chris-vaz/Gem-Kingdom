@@ -42,14 +42,15 @@ Take it one chapter at a time. After each chapter, open the file it mentions and
 20. [Saving settings](#20-saving-settings)
 21. [Editor helpers and startup tricks](#21-editor-helpers-and-startup-tricks)
 22. [Endless levels: the generator, the bot and the popups](#22-endless-levels-the-generator-the-bot-and-the-popups)
+23. [Goal fly-in, tension and the win celebration](#23-goal-fly-in-tension-and-the-win-celebration)
 
 **Part 3: Reference**
 
-23. [One move, frame by frame](#23-one-move-frame-by-frame)
-24. [Where to look when…](#24-where-to-look-when)
-25. [Every script at a glance](#25-every-script-at-a-glance)
-26. [Glossary](#26-glossary)
-27. [What next?](#27-what-next)
+24. [One move, frame by frame](#24-one-move-frame-by-frame)
+25. [Where to look when…](#25-where-to-look-when)
+26. [Every script at a glance](#26-every-script-at-a-glance)
+27. [Glossary](#27-glossary)
+28. [What next?](#28-what-next)
 
 ---
 
@@ -253,8 +254,9 @@ Open `Game.unity` and look at the Hierarchy:
 | **Board** | `BoardManager`, `InputHandler` | The board and its gems; turns taps into swaps |
 | **GameUI** | `GameUI` | Builds all the UI: HUD, buttons, level intro popup, end window, title screen |
 | **SoundManager** | `SoundManager` | Makes and plays every sound |
+| **HitStop** | `HitStop` | Freezes the board for a blink on huge combos (chapter 23) |
 
-During play you'll also see objects created by code: `Gems` (under Board), `Shards`, and a `Canvas` full of UI.
+During play you'll also see objects created by code: `Gems` and a `GemMask` (under Board), `Shards`, and a `Canvas` full of UI (including the win celebration inside the end window).
 
 ### Who talks to whom
 
@@ -266,8 +268,8 @@ During play you'll also see objects created by code: `Gems` (under Board), `Shar
                                      │   └── UseMove, CollectGem, AddScore,         │   │
                                      │       OnBoardSettled ─────────────────────────┘   │
                                      │                                                   │
-                 events: SwapStarted, SwapRejected,                 events: Changed,
-                 MatchesCleared, BoardShuffled                      StateChanged
+                 events: SwapStarted, SwapRejected,                 events: Changed, StateChanged,
+                 MatchesCleared, BoardShuffled                      GoalGemCollected, LowMovesReached
                                      │                                                   │
                                      ▼                                                   ▼
                      SoundManager, CameraShake, GameUI            GameUI, TitleScreen, SoundManager
@@ -278,7 +280,7 @@ Solid commands go **down** (the manager tells the board what to do). News goes *
 ### What happens when you press ▶
 
 1. Unity creates every GameObject and runs all the `Awake`s. The board makes an empty grid and draws its frame. `GameManager` reads your saved level from `PlayerProgress` and generates it (chapter 22), so the title screen can show its number. `GameUI` builds the HUD, the buttons, the hidden popups and the title screen.
-2. `GameFeelBootstrap` checks that a `SoundManager` and `CameraShake` exist and adds them if they're missing (chapter 21).
+2. `GameFeelBootstrap` checks that a `SoundManager`, `CameraShake` and `HitStop` exist and adds them if they're missing (chapter 21).
 3. All the `Start`s run. `GameManager.Start` calls `ShowMenu()`: the state becomes **Menu** and the `StateChanged` event fires.
 4. `TitleScreen` hears `StateChanged(Menu)` and fades itself in. You see the logo.
 5. You press **PLAY**. That calls `GameManager.Play()` → `StartLevel(savedLevel)`: `LevelGenerator` builds the level, moves and score reset, `board.BuildBoard(gemColors)` makes gems rain in, and the state becomes **LevelIntro**.
@@ -433,7 +435,7 @@ Before      After collapse     After refill
  🟡                               🟡
 ```
 
-Every existing gem moves down to `writeY`, and `writeY` goes up by one. Whatever is left above `writeY` is empty, so new random gems are spawned **above** the board for those cells.
+Every existing gem moves down to `writeY`, and `writeY` goes up by one. Whatever is left above `writeY` is empty, so new random gems are spawned **above** the board for those cells. You don't see them up there: a **sprite mask** hides everything outside the board, so they seem to slide in from behind its top edge (chapter 23).
 
 ### Making them fall like real objects: `Gem.UpdateFall`
 
@@ -530,17 +532,32 @@ static float ShapeDistance(GemType type, Vector2 p)   // e.g. a hexagon, a star,
 
 A circle's SDF is just `distance from centre − radius`. The box, hexagon, star and triangle use a bit more geometry, but the idea is the same.
 
-### Painting the texture: `CreateGemSprite`
+### Painting the pixels: `DrawGem`
 
-For every pixel of a 128×128 texture:
+For every pixel of a 128×128 block:
 
 1. Work out the pixel's position `p` from −1 to 1.
 2. Ask the SDF for the distance to the edge.
 3. **Transparency (anti-aliasing):** fully opaque inside, fully transparent outside, with a **one-pixel fade** at the edge. That fade is what stops edges from looking jagged.
 4. **Colour:** a gradient from dark (bottom) to light (top); a slightly darker "facet" on one half; a dark **outline** near the edge (the distance tells us how near); and a white **gloss** highlight in the top-left.
-5. Save all the pixels into a `Texture2D` and wrap it in a `Sprite`.
 
-Sprites are cached in a `Dictionary`, so each one is painted only once.
+### One texture for all gems: the sprite atlas (`CreateGemAtlas`)
+
+The five painted gems are copied **side by side into one wide texture**, with a 2-pixel empty gap around each:
+
+```
+[ Ruby ][ Sapphire ][ Emerald ][ Topaz ][ Amethyst ]   ← one Texture2D, 660 × 132 pixels
+```
+
+Each gem's `Sprite` is just **a rectangle of that texture** (`Sprite.Create(texture, rect, ...)`). A texture packed like this is called a **sprite atlas**. It's built once, the first time `GetGemSprite` is called, and kept in an array.
+
+Why bother?
+
+- **Speed:** the GPU can only draw sprites together ("batch" them) when they use the same texture. With an atlas, the whole board shares one texture.
+- **A real bug it fixed:** in Milestone 2 the gems started using a SpriteMask (chapter 23). In the Unity 6.7 editor, masked sprites that each had their **own** texture were all drawn with the same one, so the board showed only green gems (or only stars), even though the game data was correct. With one shared texture there's nothing to mix up. The Windows build never had the problem; it was an editor rendering bug, and the atlas avoids it everywhere.
+- **The gap:** gems are drawn with smooth (bilinear) filtering, which blends each pixel with its neighbours. Without the empty gap, a sliver of the next gem could bleed into the edge of this one.
+
+When you swap in real artwork later, Unity's **Sprite Atlas** asset does this packing for you.
 
 Each gem type has a different **shape and** colour (square Ruby, round Sapphire, diamond Emerald, star Topaz, hexagon Amethyst). Players who can't tell red from green can still tell a star from a square. That's an accessibility choice, and also good design.
 
@@ -583,6 +600,10 @@ Ordinary matches don't shake at all. Shaking constantly is tiring, so it's saved
 
 `ComboLevel` is (cascade − 1), plus 1 for a line of 4 or 2 for a line of 5+. Level 1 shows "Good!", up to level 4 "Spectacular!". The word pops in with an overshoot, holds, then floats up and fades.
 
+### Hit-stop and floating scores
+
+Milestone 2 added two more: a tiny **freeze** on "Amazing!" and "Spectacular!" (`Feel/HitStop.cs`), and **"+80" score popups** where matches happen (`UI/FloatingScore.cs`). Chapter 23 explains both, including why the freeze must be measured in real time.
+
 ### Easing: why things don't move in straight lines
 
 📄 `UI/Easing.cs`
@@ -592,9 +613,13 @@ If you move something from A to B at a constant speed, it looks robotic. Real ob
 | Curve | Formula (roughly) | Feels like | Used for |
 |---|---|---|---|
 | Linear | `t` | A robot | — |
-| SmoothStep | `t²(3 − 2t)` | Gentle start and stop | Gem swaps |
-| EaseOutCubic | `1 − (1 − t)³` | Fast start, soft landing | Fades |
-| EaseOutBack | goes past 1, then settles | A bounce: "boing!" | Callouts, pop-up windows, the logo |
+| SmoothStep | `t²(3 − 2t)` | Gentle start and stop | Gem swaps, goal gems flying to their counter |
+| EaseInCubic | `t³` | Slow start, then faster and faster | Things leaving: the moves warning sliding away |
+| EaseInOutCubic | ease-in, then ease-out | Smooth and deliberate | — (available) |
+| EaseOutCubic | `1 − (1 − t)³` | Fast start, soft landing | Fades, the win score counting up |
+| EaseOutBack | goes past 1, then settles | A bounce: "boing!" | Callouts, pop-up windows, the logo, the moves warning |
+| CubicBezier | a curve bent by two handles (x1, y1, x2, y2) | Any ease you can draw; the same curve as Rive, CSS and After Effects | The celebration: the stars' slam (ease-in), fades (ease-out), the ribbon's overshoot |
+| ElasticOut | overshoots, then wobbles back | A spring or jelly | The celebration: stars settling after the squash, the ribbon opening |
 
 ```
  1.0 ┤            ╭──╮__        ← EaseOutBack overshoots, then settles
@@ -624,7 +649,7 @@ Sound is air vibrating. A digital sound is a long list of numbers between −1 a
 3. **Shape the volume over time** (an **envelope**): a 5 ms fade-in so it doesn't click, then a fade-out. A fast fade-out sounds like a pluck; a slow one like a bell.
 4. Add each note into a buffer (several notes added together = a chord), clamp to −1..1, and turn it into an `AudioClip` with `AudioClip.Create`.
 
-Each sound in `SoundSynth` (Swap, Invalid, Match, Combo, Win, Lose, Shuffle, Click) is just a few `AddTone` calls with different settings.
+Each sound in `SoundSynth` (Swap, Invalid, Match, Combo, Win, Lose, Shuffle, Click, GoalTick, Star, Warning) is just a few `AddTone` calls with different settings.
 
 ### Playing them: `SoundManager`
 
@@ -637,6 +662,8 @@ float pitch = Mathf.Pow(2f, semitones / 12f);
 ```
 
 A long chain reaction plays a little rising melody. That's why big cascades feel so rewarding.
+
+The same trick is used twice more. When goal gems land in their counter less than 0.25 s apart, each **tick** is one step higher on the scale (`OnGoalGemArrived`). And the three win **stars** play 0, +4 and +7 semitones, the three notes of a major chord (`OnStarLanded`, triggered by the Rive file's `starLanded` event).
 
 ---
 
@@ -714,7 +741,8 @@ It also defines the **palette** (Ink, Gold, Cream, Danger). Using the same few c
 
 `GameUI.Refresh` runs whenever `GameManager.Changed` fires and updates the numbers. Details worth noticing:
 
-- **Moves** turn red at 5 or fewer, to create a little tension.
+- **Moves** turn red at 5 or fewer, to create a little tension. At 3, an "Only 3 moves left!" ribbon slides in and the counter starts beating like a heart (chapter 23).
+- Each goal counter shows **remaining + gems still flying to it**, so it ticks down as each flying gem lands (chapter 23).
 - A finished goal swaps its number for a green tick.
 - **Rolling score:** the score counts up towards the real number instead of jumping:
 
@@ -758,7 +786,7 @@ It also raises a **static** event, `ButtonJuice.Clicked`, whenever any button is
 
 When the state becomes **Won** or **Lost**, `GameUI.RefreshEndPopup` shows a darkened overlay and a window:
 
-- **Won:** "Level Complete!", the score, the move bonus and your **win streak** (from 2 wins in a row), with a **Level N** button for the next level and **Home**.
+- **Won:** a star celebration on top, designed in Rive (a sunburst, a "LEVEL N COMPLETE!" ribbon and 1–3 stars), the score **counting up** from 0, the move bonus and your **win streak** (from 2 wins in a row), with a **Level N** button for the next level and **Home**. It opens only after every flying goal gem has landed (chapter 23).
 - **Lost, first time:** "Out of Moves", how many gems are still needed, and a **+5 Moves** button (the second chance) or **Try Again**. It only says "So close!" when you really are close. If you're on a streak, it reminds you that continuing keeps it.
 - **Lost, after the second chance:** "Nice try!", with **Try Again** and **Home**.
 
@@ -853,7 +881,7 @@ Why is one number enough to save your whole journey? Because levels are *generat
 ## 21. Editor helpers and startup tricks
 
 - **`Editor/GemKingdomSetup.cs`** adds a **Gem Kingdom** menu to the Unity editor. **Rebuild Game Scene** recreates the whole scene from code and wires the references together. Scripts inside a folder named `Editor` only run in the editor and are never included in the built game.
-- **`Feel/GameFeelBootstrap.cs`** uses `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`. Unity calls this method automatically right after the scene loads. It adds a `SoundManager` and `CameraShake` if the scene doesn't have them, so an older scene still gets sound and shake without being rebuilt.
+- **`Feel/GameFeelBootstrap.cs`** uses `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`. Unity calls this method automatically right after the scene loads. It adds a `SoundManager`, `CameraShake` and `HitStop` if the scene doesn't have them, so an older scene still gets sound, shake and hit-stop without being rebuilt.
 - **`Core/GameInfo.cs`** holds the version number shown on the title screen. Update it when you release a new version.
 - **`Editor/LevelLab.cs`** adds **Gem Kingdom → Level Lab**: tools that let a bot play the generated levels thousands of times and print the win rates (chapter 22).
 
@@ -944,9 +972,100 @@ Notice the **honesty rule** in the "out of moves" popup: it only says "So close!
 
 ---
 
+## 23. Goal fly-in, tension and the win celebration
+
+📄 `UI/GoalFlyer.cs`, `UI/Bezier.cs`, `UI/FloatingScore.cs`, `UI/MovesWarning.cs`, `Feel/HitStop.cs`, `UI/WinCelebration.cs`, `BoardManager.CreateGemMask`
+
+Milestone 2 made it possible to *see* how close you are to winning. Its notes ([M2-goal-flyin.md](milestones/M2-goal-flyin.md)) go into more depth, and [RIVE.md](RIVE.md) explains the Rive part from zero.
+
+### Two new announcements from GameManager
+
+Following the observer pattern (chapter 4), `GameManager` gained two events. It still doesn't know who listens:
+
+| Event | Fired when | Who listens |
+|---|---|---|
+| `GoalGemCollected(type, worldPosition)` | A matched gem counted towards a goal (and the goal still needed it) | `GameUI`, to launch a flying gem |
+| `LowMovesReached(movesLeft)` | Moves drop to `lowMovesWarning` (3), once per level | `GameUI` (the warning ribbon), `SoundManager` (the warning sound) |
+
+It also works out **`StarsEarned`** when you win (`StarsFor`): 3 stars with at least a quarter of your moves left, 2 with a tenth, otherwise 1 (and always 1 if you used the +5 moves). Milestone 4 will replace this simple rule with score targets.
+
+### Gems that fly into the goal counter
+
+When `GoalGemCollected` arrives, `GameUI.OnGoalGemCollected`:
+
+1. Converts the gem's **world** position to a **canvas** position (`WorldToCanvas`, chapter 3's "kinds of where" in action).
+2. Calls `GoalFlyer.Launch`, which makes a UI copy of the gem on a top "Effects" layer.
+3. Adds 1 to that goal's `InFlight` count.
+
+`GoalFlyer.Update` swells the gem for 0.1 s, then moves it along a **quadratic Bezier curve**:
+
+```csharp
+Vector2 middle = (start + end) * 0.5f + bend;                     // a "magnet" pushed to one side
+rect.anchoredPosition = Bezier.Quadratic(start, middle, end, eased); // B(t) = (1-t)²·p0 + 2(1-t)t·p1 + t²·p2
+```
+
+The curve starts at the gem, ends at the counter, and is pulled towards the magnet without touching it. The random `bend` gives every gem its own arc.
+
+**The counter shows `remaining + InFlight`.** The rules count the gems at once, but the number only ticks down as each gem *arrives*, so the picture always matches what you see. This is chapter 6's "data vs visuals" idea again: the data is already right, and the visuals catch up.
+
+### Floating score
+
+`FloatingScore.Show` puts "+80" where the match happened. It pops in, rises and fades with a `CanvasGroup`, then destroys itself. Later cascade steps get bigger text and new colours.
+
+### Clipping new gems: the sprite mask
+
+New gems used to be visible above the board before they fell in. `BoardManager.CreateGemMask` adds a **SpriteMask** the size of the board, and `Gem.Init` sets every gem's `maskInteraction` to **VisibleInsideMask**. All gem sprites share one texture (a sprite atlas, chapter 14); that matters here, because masked sprites with separate textures were drawn wrongly in the Unity 6.7 editor.
+
+How it works: the GPU keeps a hidden per-pixel layer of numbers, the **stencil buffer**. The mask writes "1" into it where the board is (without drawing any colour). When a gem is drawn, each pixel checks the stencil: no "1" here, no pixel. That's **clipping**, and it's also how scroll views, portals and mirrors are made.
+
+### Tension: the warning and the heartbeat
+
+On `LowMovesReached`, `MovesWarning.Show` slides in a ribbon ("Only 3 moves left!", or "Last move!") with ease-out-back, holds it for a second, and slides it out with ease-in-cubic. While you're on your last few moves, `GameUI.Update` also kicks the moves counter's `UiSpring` every 0.65 s, so it beats like a heart.
+
+### Hit-stop: a tiny freeze on big combos
+
+📄 `Feel/HitStop.cs`
+
+On "Amazing!" (`ComboLevel` 3) the game freezes for 0.05 s, and on "Spectacular!" for 0.08 s. It does this with **`Time.timeScale`**, Unity's global game speed (1 = normal, 0 = stopped): everything that moves with `Time.deltaTime` slows down.
+
+Changing the game speed is risky: if anything goes wrong, the game stays frozen. So `HitStop` follows four rules from the game-feel skill:
+
+- It's the **only** script that changes `Time.timeScale`.
+- It counts the freeze in **real** time (`Time.realtimeSinceStartupAsDouble`), because game time barely moves while frozen.
+- Two quick big combos **share one deadline** instead of the first one ending the second one's freeze early.
+- `OnDisable` **always restores** the speed.
+
+Things that should keep moving during the freeze use **unscaled time** (`Time.unscaledDeltaTime`): the camera shake, the callouts, the flying gems and the UI. So only the board pauses.
+
+### The win celebration: designed in Rive, played by our code
+
+📄 `UI/WinCelebration.cs`, `UI/KeyframeTrack.cs`, `UI/CelebrationArt.cs`, design: `Rive/win_stars.rml`
+
+The "Level Complete" popup shows a celebration: a spinning sunburst, a ribbon that springs open with "LEVEL 5 COMPLETE!", and up to three gold stars that slam into their sockets. It was **designed in Rive**, a tool for interactive vector animation, and the game plays **its own C# copy** of that design. (Playing the Rive file itself would show Rive's free-plan "RIVE" splash; see [RIVE.md § 9](RIVE.md#9-the-free-plan-splash-and-why-the-game-plays-its-own-copy).)
+
+The copy has three parts:
+
+- **`CelebrationArt`** paints the pictures (star, socket, sparkle, sunburst, glow, ribbon) once at start-up, with signed distance functions like the gems (chapter 14), using the sizes and colours from the Rive file.
+- **`KeyframeTrack`** is a tiny timeline for one number: "at frame 21 the scale is 2.2, then ease in to 1.15 at frame 30, then wobble (elastic) to 1 at frame 56". Frames count at 60 per second, exactly like Rive, so the numbers are copied straight from `win_stars.rml`. The curves are `Easing.CubicBezier` and `Easing.ElasticOut`.
+- **`WinCelebration`** builds the pieces and, every frame, turns the time since `Play` into a frame number and asks each track for its value:
+
+```csharp
+celebration.Play(gameManager.StarsEarned, "LEVEL 5 COMPLETE!");   // from GameUI.ShowPopup
+...
+stars[i].localScale = new Vector3(starScaleX[i].Evaluate(frame), starScaleY[i].Evaluate(frame), 1f);
+```
+
+When a star's landing frame (30, 48 or 66) passes, it fires the C# event `WinCelebration.StarLanded`, and `SoundManager` plays a "ding" (three stars play the three notes of a major chord). It runs on **unscaled time**, so a hit-stop can't pause it.
+
+`GameUI` waits until every flying gem has landed before it opens the popup, then counts the score up from 0 with `EaseOutCubic`.
+
+> 💡 **Try it:** on the **GameManager**, set **Low Moves Warning** to 6 and play: the warning and heartbeat start earlier. On **HitStop**, set **Amazing Duration** to 0.3 to feel why real hit-stops are so short. Change them back afterwards.
+
+---
+
 # Part 3: Reference
 
-## 23. One move, frame by frame
+## 24. One move, frame by frame
 
 Here's everything that happens when you drag a Ruby to the right to make a line of four, and the falling gems make one more match:
 
@@ -956,9 +1075,9 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | Frames 2–6 | Finger moves right. Once it's moved 0.4 cells, direction = right. | `InputHandler.OnDrag` |
 | Frame 6 | `board.TrySwap((2,3), (3,3))` starts `SwapRoutine`. Data swapped instantly; both gems start sliding. `SwapStarted` → swish sound. | `BoardManager.SwapRoutine` |
 | 0.15 s | Gems finish sliding. `FindMatchLines` finds a horizontal line of 4 Rubies. `UseMove()` → moves 25 → 24 → `Changed` → HUD moves panel punches. | `MatchFinder`, `GameManager`, `GameUI` |
-| Same frame | Cascade 1: 4 gems pop and shatter into shards. `CollectGem(Ruby)` × 4 → goal counter goes down. Score = (4×10 + 60) × 1 = 100. `MatchesCleared` → chime, "Good!" callout (line of 4 = combo level 1), small screen shake. | `ResolveMatchesRoutine` |
-| +0.2 s | `CollapseAndRefill`: gems above drop into the gaps; 4 new gems spawn above the board. Gravity takes over. | `BoardManager`, `Gem.UpdateFall` |
-| Next ~0.4 s | Gems accelerate down, land, squash, bounce a little and settle. | `Gem.UpdateFall`, `UpdateScale` |
+| Same frame | Cascade 1: 4 gems pop and shatter into shards. `CollectGem(Ruby)` × 4 → `GoalGemCollected` × 4 → four Ruby copies start flying towards the goal counter, 0.035 s apart. Score = (4×10 + 60) × 1 = 100. `MatchesCleared` → chime, "Good!" callout (line of 4 = combo level 1), "+100" floats up, small screen shake. | `ResolveMatchesRoutine`, `GameUI.OnGoalGemCollected` |
+| +0.2 s | `CollapseAndRefill`: gems above drop into the gaps; 4 new gems spawn above the board (hidden by the mask until they cross its edge). Gravity takes over. | `BoardManager`, `Gem.UpdateFall` |
+| Next ~0.4 s | Gems accelerate down, land, squash, bounce a little and settle. Meanwhile the flying Rubies land one by one: the counter ticks down and bounces, with a rising "tick" each time. | `Gem.UpdateFall`, `UpdateScale`, `GoalFlyer`, `SoundManager` |
 | Landed | A new match of 3 is found → cascade 2: points × 2, chime one note higher, "Good!" again (cascade 2 = combo level 1). | `ResolveMatchesRoutine` |
 | … | No more matches. `HasPossibleMove` = yes, so no shuffle. | `ShuffleIfStuckRoutine` |
 | End | `isBusy = false`, input works again. `OnBoardSettled()`: goals not done, moves left → keep playing. | `GameManager.OnBoardSettled` |
@@ -966,13 +1085,18 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 
 ---
 
-## 24. Where to look when…
+## 25. Where to look when…
 
 | Problem or question | Look in |
 |---|---|
 | Taps don't do anything | `InputHandler.Update` (is `CanAcceptInput` false?), `BoardManager.isBusy` |
 | A match isn't detected, or the wrong gems pop | `MatchFinder.FindMatchLines`, `CellsOf` |
 | Gems fall weirdly, too fast or too bouncy | `Gem.UpdateFall`; Inspector: Board → Gravity, Bounciness |
+| Gems visible outside the board, or cut off inside it | `BoardManager.CreateGemMask` (mask size), `Gem.Init` (`maskInteraction`) |
+| Goal counter ticks too early, too late, or gets stuck | `GameUI.OnGoalGemCollected` (`InFlight`), `GoalFlyer.Update` |
+| The game feels frozen after a big combo | `HitStop` (is `Time.timeScale` back to 1?); is something else changing `timeScale`? |
+| The win celebration doesn't show, or a star looks wrong | `GameUI.ShowPopup` (is `celebrate` true?), `WinCelebration.BuildTimelines` (the keyframes), `CelebrationArt` (the pictures) |
+| A star "ding" is missing or early | `WinCelebration.Update` (landing frames), `SoundManager.OnStarLanded` |
 | Score seems wrong | `BoardManager.ScoreFor`, `GameManager.AddScore` / `OnBoardSettled` |
 | Level too hard or easy | `LevelGenerator.Tightness` and `DifficultyFor`; check with **Level Lab → Sweep Levels** |
 | Want to test a particular level | Inspector: GameManager → Debug Start Level |
@@ -989,22 +1113,22 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 
 ---
 
-## 25. Every script at a glance
+## 26. Every script at a glance
 
 | Script | Folder | One job | Key methods |
 |---|---|---|---|
-| `GameManager` | Core | The referee: states, moves, score, goals, second chance | `ShowMenu`, `Play`, `StartLevel`, `BeginPlay`, `ContinueWithExtraMoves`, `UseMove`, `CollectGem`, `OnBoardSettled` |
+| `GameManager` | Core | The referee: states, moves, score, goals, stars, second chance | `ShowMenu`, `Play`, `StartLevel`, `BeginPlay`, `ContinueWithExtraMoves`, `UseMove`, `CollectGem`, `OnBoardSettled`, `StarsFor` |
 | `GameSettings` | Core | Saved player settings | `SoundOn`, `Changed` |
 | `PlayerProgress` | Core | Saved progress: current level, win streak | `Level`, `WinStreak`, `RecordWin`, `RecordLoss` |
 | `GameInfo` | Core | Version number | `Version` |
 | `CameraFitter` | Core | Fits the board on any screen; background | `LateUpdate` |
-| `BoardManager` | Board | The board: build, swap, cascade, gravity, shuffle, hints | `BuildBoard`, `ClearBoard`, `TrySwap`, `SwapRoutine`, `ResolveMatchesRoutine`, `CollapseAndRefill`, `CellToWorld` |
+| `BoardManager` | Board | The board: build, swap, cascade, gravity, shuffle, hints, gem mask | `BuildBoard`, `ClearBoard`, `TrySwap`, `SwapRoutine`, `ResolveMatchesRoutine`, `CollapseAndRefill`, `CellToWorld`, `CreateGemMask` |
 | `MatchFinder` | Board | Pure rules: find matches and possible moves | `FindMatchLines`, `CellsOf`, `TryFindPossibleMove` |
 | `BoardLayout` | Board | Starting boards: no matches, at least one move (shared by board and bot) | `Generate` |
 | `MatchClearInfo` | Board | The "news report" sent with `MatchesCleared` | `ComboLevel` |
 | `Gem` | Tiles | One gem's looks and movement | `SlideTo`, `FallTo`, `Pop`, `UpdateFall`, `UpdateScale` |
 | `GemType` | Tiles | The gem types and their colours | `GemTypes.Random`, `GetColor` |
-| `GemSpriteFactory` | Tiles | Paints sprites with SDFs | `GetGemSprite`, `ShapeDistance`, `CreateVerticalGradient` |
+| `GemSpriteFactory` | Tiles | Paints sprites with SDFs; packs the gems into one sprite atlas | `GetGemSprite`, `CreateGemAtlas`, `DrawGem`, `ShapeDistance`, `CreateVerticalGradient` |
 | `InputHandler` | Input | Pointer → "swap these two cells" | `Update`, `OnPress`, `OnDrag` |
 | `LevelConfig` | Levels | Level data: number, difficulty, moves, colours, goals | `TotalGoalGems` |
 | `LevelDifficulty` | Levels | Easy / Medium / Hard / Super Hard, and the badge text | `LevelDifficultyInfo.Label` |
@@ -1014,35 +1138,47 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | `LevelBot` | Levels | Plays levels automatically to measure difficulty | `Play`, `WinRate` |
 | `GemShard` | Feel | Spinning, falling shard particles | `SpawnBurst`, `Update` |
 | `CameraShake` | Feel | Trauma-based screen shake | `AddTrauma`, `LateUpdate` |
-| `GameFeelBootstrap` | Feel | Adds missing sound/shake systems at startup | `AddMissingSystems` |
-| `SoundSynth` | Audio | Builds every sound from waves | `AddTone`, `Match`, `Win`, ... |
-| `SoundManager` | Audio | Plays sounds when events happen | `OnMatchesCleared`, `OnStateChanged`, `Play` |
-| `GameUI` | UI | HUD, bottom bar, intro popup, end window; creates the title screen | `BuildHud`, `Refresh`, `RefreshIntroPopup`, `RefreshEndPopup`, `ApplyBadge` |
+| `HitStop` | Feel | A tiny freeze on huge combos; the only script that changes `Time.timeScale` | `Freeze`, `Restore` |
+| `GameFeelBootstrap` | Feel | Adds missing sound/shake/hit-stop systems at startup | `AddMissingSystems` |
+| `SoundSynth` | Audio | Builds every sound from waves | `AddTone`, `Match`, `Win`, `GoalTick`, `Star`, `Warning`, ... |
+| `SoundManager` | Audio | Plays sounds when events happen | `OnMatchesCleared`, `OnStateChanged`, `OnGoalGemArrived`, `OnStarLanded`, `Play` |
+| `GameUI` | UI | HUD, bottom bar, intro popup, end window, effects layer; creates the title screen | `BuildHud`, `Refresh`, `RefreshIntroPopup`, `RefreshEndPopup`, `ShowPopup`, `OnGoalGemCollected`, `WorldToCanvas`, `ApplyBadge` |
 | `TitleScreen` | UI | The landing page | `Create`, `Build`, `Show`, `Hide`, `Update` |
 | `UiKit` | UI | UI building blocks, colours, font, sprites | `Panel`, `Label`, `TextButton`, `IconButton`, `Sprite` |
 | `UiSpring` | UI | Spring-based scale wobble | `Kick`, `Target` |
 | `ButtonJuice` | UI | Squash/boing on buttons; click event | `OnPointerDown`, `OnPointerUp` |
 | `UiPopIn` | UI | Pop-in animation when shown | `Configure`, `OnEnable` |
-| `Easing` | UI | Easing curves | `SmoothStep`, `EaseOutCubic`, `EaseOutBack` |
+| `Easing` | UI | Easing curves | `SmoothStep`, `EaseInCubic`, `EaseInOutCubic`, `EaseOutCubic`, `EaseOutBack`, `CubicBezier`, `ElasticOut` |
+| `Bezier` | UI | The quadratic Bezier curve formula | `Quadratic` |
 | `ComboCallout` | UI | "Good!" … "Spectacular!" | `Show` |
+| `GoalFlyer` | UI | A goal gem flying on a curve into its counter | `Launch`, `Update`, `Arrived` |
+| `FloatingScore` | UI | "+80" rising where a match happened | `Show` |
+| `MovesWarning` | UI | The "Only 3 moves left!" ribbon | `Show`, `Hide` |
+| `WinCelebration` | UI | The win celebration (designed in Rive): builds it, plays its timelines, announces star landings | `Create`, `Play`, `Stop`, `BuildTimelines`, `ApplyPose`, `StarLanded` |
+| `KeyframeTrack` | UI | A timeline for one number: keyframes with hold, linear, cubic and elastic curves | `Hold`, `Linear`, `Cubic`, `EaseOut`, `Elastic`, `Evaluate` |
+| `CelebrationArt` | UI | Paints the celebration's star, socket, sparkle, sunburst, glow and ribbon with SDFs | `Star`, `Socket`, `Sparkle`, `Sunburst`, `Glow`, `Ribbon` |
 | `GemKingdomSetup` | Editor | Editor menu: rebuild the scene | — |
 | `LevelLab` | Editor | Editor menu: bot sweeps and difficulty reports | `MeasureGemsPerMove`, `SweepLevels`, `PrintLevels`, `RunAll` |
 
 ---
 
-## 26. Glossary
+## 27. Glossary
 
 | Word | Meaning |
 |---|---|
 | **Anchor** | The point on a parent (0..1) that a UI element sticks to |
 | **Anti-aliasing** | Softening jagged edges by fading the edge pixels |
+| **Artboard (Rive)** | One canvas in a Rive file holding one animated thing (ours: `WinStars`) |
 | **AudioClip / AudioSource** | A sound / a "speaker" component that plays one |
+| **Bezier curve** | A smooth curve from a start to an end, pulled towards "magnet" control points |
 | **Cascade** | Falling gems making new matches on their own |
+| **Clipping** | Not drawing the parts of something outside an area (the board's mask) |
 | **Canvas** | The surface all UI is drawn on |
 | **CanvasGroup** | A component that fades or disables a whole branch of UI |
 | **Component** | A piece of behaviour attached to a GameObject |
 | **Coroutine** | A method that can pause (`yield return`) and continue later |
 | **Damping** | Friction that makes a wobble or spring settle |
+| **Data binding (Rive)** | Connecting part of a Rive file (like the ribbon text) to a view-model value |
 | **Delta time** | Seconds since the last frame; multiply movement by it |
 | **Determinism** | Same input, same result, every time. Generated levels rely on it |
 | **Difficulty curve** | How hard each level is compared with the ones around it; ours is a sawtooth |
@@ -1054,8 +1190,10 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | **Frame** | One picture of the game; the loop runs once per frame |
 | **GameObject** | A thing in a scene; holds components |
 | **Greedy algorithm** | Always picks the best-looking choice right now, without planning ahead (our level bot) |
+| **Hit-stop** | A very short freeze on a big impact, so it feels heavy |
 | **Hooke's law** | Spring force grows with how far it's stretched |
 | **Juice** | Extra feedback (effects, sound, bounce) that makes actions feel good |
+| **Keyframe** | "At this frame, this value": an animation is keyframes plus a curve between each pair |
 | **9-slice** | Cutting an image into 9 parts so it stretches without distorting corners |
 | **MonoBehaviour** | The base class for scripts you attach to GameObjects |
 | **Near miss** | Losing by a little. Feels like "I almost had it", which makes people try again |
@@ -1070,27 +1208,35 @@ Here's everything that happens when you drag a Ruby to the right to make a line 
 | **Retention** | How many players come back to a game the next day, week or month |
 | **RectTransform** | The Transform used by UI elements |
 | **Restitution** | How much speed survives a bounce (bounciness) |
+| **Rive** | A tool and runtime for interactive vector animations; files end in `.riv`. We use it to design, and play the designs with our own code |
 | **Sample / sample rate** | One number in a digital sound / how many per second |
 | **SDF (signed distance function)** | A function giving the distance to a shape's edge; negative inside |
 | **Seed** | The starting number for a random generator; the same seed gives the same numbers |
 | **Simulation** | Running the game's rules without graphics, very fast (the bot's `BoardSimulator`) |
 | **`[SerializeField]`** | Show a private field in the Inspector and save it |
 | **Sprite** | A 2D image ready to draw in the world or UI |
+| **Sprite atlas** | One texture holding many sprites side by side; each sprite is a rectangle of it, so they can be drawn in one batch |
+| **SpriteMask** | A 2D component that hides sprites outside (or inside) its shape, using the stencil buffer |
 | **Squash and stretch** | Deforming an object to show speed and impact |
+| **State machine layer (Rive)** | One of several state machines running side by side inside a Rive file |
+| **Stencil buffer** | A hidden per-pixel layer of numbers the GPU uses to decide which pixels to draw |
+| **`Time.timeScale`** | Unity's global game speed: 1 normal, 0 frozen |
 | **Trauma** | A 0..1 value driving screen-shake strength |
 | **Transform** | Position, rotation and scale of a GameObject |
+| **Unscaled time** | Real time that ignores `Time.timeScale`; used by UI that must keep moving during a freeze |
+| **View model (Rive)** | The named values a Rive file exposes to the game, like a remote control (`stars`, `title`, `show`) |
 | **Win rate** | The share of games won, e.g. the bot wins a Hard level about 36% of the time |
 | **World space** | The shared coordinate system of the scene |
 
 ---
 
-## 27. What next?
+## 28. What next?
 
-- **Practise:** each milestone's notes end with exercises. Start with [Milestone 1's](milestones/M1-gem-juice.md).
+- **Practise:** each milestone's notes end with exercises. Start with [Milestone 1's](milestones/M1-gem-juice.md), then [Milestone 2's](milestones/M2-goal-flyin.md).
 - **Track it:** when you can explain a chapter in your own words, mark its topics in [LEARNING.md](../LEARNING.md): 🛠️ once you've changed the code yourself, ✅ once you could rebuild it from scratch.
 - **Experiment safely:** change Inspector values in Play mode. Nothing you do there is saved.
 - **Break things on purpose:** comment out a line (say, `fallSpeed += gravity * dt;`) and predict what will happen before pressing Play. Being able to predict the result is the best test of understanding.
 - **Plan ahead:** [ROADMAP.md](../ROADMAP.md) lists what comes next and which concepts each milestone teaches.
-- **See the whole picture:** [BIG-PICTURE.md](BIG-PICTURE.md) explains how commercial match-3 games keep players coming back, and the plan for Gem Kingdom. [RIVE.md](RIVE.md) is a beginner's guide to Rive animations.
+- **See the whole picture:** [BIG-PICTURE.md](BIG-PICTURE.md) explains how commercial match-3 games keep players coming back, and the plan for Gem Kingdom. [RIVE.md](RIVE.md) explains Rive from zero, using the win celebration we designed, how it was copied into C#, and exercises for the Rive Editor.
 
 *This guide is updated whenever the game changes. If something here doesn't match the code, the code is right. Please point it out so the guide gets fixed.*

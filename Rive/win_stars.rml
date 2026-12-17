@@ -1,0 +1,710 @@
+<Rive version="1" kind="fragment">
+    <!--
+        WinStars: the Level Complete celebration.
+        A gold sunburst spins behind three star sockets, a purple ribbon springs open,
+        then up to three gold stars slam into their sockets one by one.
+
+        How the game drives it (the "view model" WinScreen, at the bottom):
+          stars  number   how many stars to award (0 to 3); set this first
+          title  string   the ribbon text, e.g. "LEVEL 12 COMPLETE!"
+          show   boolean  true = play the celebration; false = hide it (back to the start)
+        Set stars and title first, then switch show on. Switch it off when the popup closes,
+        so the next win replays from the beginning.
+        Every time a star lands, the file fires the event "starLanded" so the game can play a sound.
+
+        Draw order: the FIRST thing declared is drawn ON TOP. So the list below goes
+        front to back: sparkles, stars, ribbon, sockets, glow, sunburst.
+    -->
+    <Artboard defaultStateMachineId="0:3" viewModelId="0:100" viewModelInstanceId="0:110"
+              width="720" height="640" clip="false" styleId="0:2" name="WinStars" id="0:1">
+        <LayoutComponentStyle name="Artboard Style" id="0:2"/>
+
+        <!-- The state machine is declared before the timelines so the editor opens it first. -->
+        <StateMachine name="Main" id="0:3">
+            <!-- Layer 1: the backdrop. The sunburst turns forever (it is invisible until Reveal fades it in). -->
+            <StateMachineLayer name="Sunburst" id="0:300">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="320" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:301"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:203" id="0:301"/>
+            </StateMachineLayer>
+
+            <!-- Layer 2: the reveal. Hidden while show is false; the ribbon and sockets spring in when it turns true. -->
+            <StateMachineLayer name="Reveal" id="0:310">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="480" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:311"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:200" id="0:311">
+                    <StateTransition stateToId="0:312">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState x="320" y="100" animationId="0:201" reset="true" id="0:312">
+                    <StateTransition stateToId="0:311">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layers 3-5: one layer per star, so each star decides on its own.
+                 Off -> Pop when show is true AND stars >= N.  Pop -> Off when show turns false. -->
+            <StateMachineLayer name="Star 1" id="0:320">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="480" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:321"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:210" id="0:321">
+                    <StateTransition stateToId="0:322">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                        <TransitionViewModelCondition opValue="greaterThanOrEqual">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:100-0:101" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState x="320" y="100" animationId="0:211" reset="true" id="0:322">
+                    <StateTransition stateToId="0:321">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="Star 2" id="0:330">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="480" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:331"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:220" id="0:331">
+                    <StateTransition stateToId="0:332">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                        <TransitionViewModelCondition opValue="greaterThanOrEqual">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:100-0:101" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="2"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState x="320" y="100" animationId="0:221" reset="true" id="0:332">
+                    <StateTransition stateToId="0:331">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="Star 3" id="0:340">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="480" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:341"/>
+                </EntryState>
+                <AnimationState x="160" y="0" animationId="0:230" id="0:341">
+                    <StateTransition stateToId="0:342">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                        <TransitionViewModelCondition opValue="greaterThanOrEqual">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:100-0:101" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="3"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState x="320" y="100" animationId="0:231" reset="true" id="0:342">
+                    <StateTransition stateToId="0:341">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- Fired by each star's timeline at the moment it lands. The game hears it. -->
+        <Event name="starLanded" id="0:130"/>
+
+        <!-- ============ ART (front to back) ============ -->
+
+        <!-- Sparkle bursts: six twinkles that fly outward when a star lands. Invisible at rest. -->
+        <Node x="196" y="342" opacity="0" name="Burst 1" id="0:61">
+            <Shape x="115" y="0" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="-115" y="0" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="-100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="-100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+        </Node>
+        <Node x="360" y="285" opacity="0" name="Burst 2" id="0:62">
+            <Shape x="115" y="0" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="-115" y="0" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="-100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="-100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+        </Node>
+        <Node x="524" y="342" opacity="0" name="Burst 3" id="0:63">
+            <Shape x="115" y="0" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="-115" y="0" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+            <Shape x="-57" y="-100" name="Spark"><Star width="40" height="40" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFF7CF" name="Color"/></Fill></Shape>
+            <Shape x="57" y="-100" name="Spark"><Star width="26" height="26" points="4" innerRadius="0.3" name="Path"/><Fill name="Fill"><SolidColor colorValue="FFFFE27A" name="Color"/></Fill></Shape>
+        </Node>
+
+        <!-- The three gold stars, drawn in their final pose (that is what the editor shows).
+             Each is a group (Node) so one scale/rotation moves the whole star.
+             Inside: a shine highlight on top, a lighter bevel, then the body with its outline. -->
+        <Node x="196" y="342" rotation="-0.3" name="Star 1" id="0:51">
+            <Shape x="-18" y="-24" rotation="-0.6" name="Shine">
+                <Ellipse width="40" height="18" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="B3FFFFFF" name="Color"/></Fill>
+            </Shape>
+            <Shape y="4" name="Bevel">
+                <Star width="92" height="92" innerRadius="0.5" cornerRadius="6" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="66FFF6B0" name="Color"/></Fill>
+            </Shape>
+            <Shape name="Body">
+                <Star width="150" height="150" innerRadius="0.5" cornerRadius="10" name="Path"/>
+                <Fill name="Fill">
+                    <LinearGradient startX="0" startY="-75" endX="0" endY="75" name="Gold">
+                        <GradientStop colorValue="FFFFF27A" position="0"/>
+                        <GradientStop colorValue="FFFFC21C" position="0.55"/>
+                        <GradientStop colorValue="FFFF8A00" position="1"/>
+                    </LinearGradient>
+                </Fill>
+                <Stroke thickness="9" join="round" name="Outline"><SolidColor colorValue="FF9A4A00" name="Color"/></Stroke>
+            </Shape>
+        </Node>
+        <Node x="360" y="285" name="Star 2" id="0:52">
+            <Shape x="-24" y="-32" rotation="-0.6" name="Shine">
+                <Ellipse width="52" height="24" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="B3FFFFFF" name="Color"/></Fill>
+            </Shape>
+            <Shape y="5" name="Bevel">
+                <Star width="120" height="120" innerRadius="0.5" cornerRadius="8" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="66FFF6B0" name="Color"/></Fill>
+            </Shape>
+            <Shape name="Body">
+                <Star width="196" height="196" innerRadius="0.5" cornerRadius="13" name="Path"/>
+                <Fill name="Fill">
+                    <LinearGradient startX="0" startY="-98" endX="0" endY="98" name="Gold">
+                        <GradientStop colorValue="FFFFF27A" position="0"/>
+                        <GradientStop colorValue="FFFFC21C" position="0.55"/>
+                        <GradientStop colorValue="FFFF8A00" position="1"/>
+                    </LinearGradient>
+                </Fill>
+                <Stroke thickness="11" join="round" name="Outline"><SolidColor colorValue="FF9A4A00" name="Color"/></Stroke>
+            </Shape>
+        </Node>
+        <Node x="524" y="342" rotation="0.3" name="Star 3" id="0:53">
+            <Shape x="-18" y="-24" rotation="-0.6" name="Shine">
+                <Ellipse width="40" height="18" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="B3FFFFFF" name="Color"/></Fill>
+            </Shape>
+            <Shape y="4" name="Bevel">
+                <Star width="92" height="92" innerRadius="0.5" cornerRadius="6" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="66FFF6B0" name="Color"/></Fill>
+            </Shape>
+            <Shape name="Body">
+                <Star width="150" height="150" innerRadius="0.5" cornerRadius="10" name="Path"/>
+                <Fill name="Fill">
+                    <LinearGradient startX="0" startY="-75" endX="0" endY="75" name="Gold">
+                        <GradientStop colorValue="FFFFF27A" position="0"/>
+                        <GradientStop colorValue="FFFFC21C" position="0.55"/>
+                        <GradientStop colorValue="FFFF8A00" position="1"/>
+                    </LinearGradient>
+                </Fill>
+                <Stroke thickness="9" join="round" name="Outline"><SolidColor colorValue="FF9A4A00" name="Color"/></Stroke>
+            </Shape>
+        </Node>
+
+        <!-- The ribbon: a purple band with gold trim, notched tails, and the title text. -->
+        <Node x="360" y="532" name="Ribbon" id="0:20">
+            <Text y="-4" sizingValue="autoWidth" originX="0.5" originY="0.5" name="Title" id="0:21">
+                <TextStylePaint fontSize="50" fontAssetId="0:120" name="Title Style" id="0:22">
+                    <Stroke thickness="10" join="round" name="Outline"><SolidColor colorValue="FF2E0B5C" name="Color"/></Stroke>
+                    <Fill name="Fill"><SolidColor colorValue="FFFFFFFF" name="Color"/></Fill>
+                </TextStylePaint>
+                <TextValueRun styleId="0:22" text="LEVEL COMPLETE!" name="Title Run">
+                    <DataBindContext sourcePathIds="0:100-0:103" propertyKey="268"/>
+                </TextValueRun>
+            </Text>
+            <Shape y="-24" name="Band Shine">
+                <Rectangle width="480" height="22" cornerRadiusTL="11" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="40FFFFFF" name="Color"/></Fill>
+            </Shape>
+            <Shape name="Band">
+                <Rectangle width="540" height="100" cornerRadiusTL="26" name="Path"/>
+                <Fill name="Fill">
+                    <LinearGradient startX="0" startY="-50" endX="0" endY="50" name="Purple">
+                        <GradientStop colorValue="FFB46BFF" position="0"/>
+                        <GradientStop colorValue="FF6A22C9" position="1"/>
+                    </LinearGradient>
+                </Fill>
+                <Stroke thickness="7" name="Trim"><SolidColor colorValue="FFFFC83D" name="Color"/></Stroke>
+            </Shape>
+            <Shape x="-236" y="26" name="Tail Left">
+                <PointsPath isClosed="true" isClockwise="true" name="Path">
+                    <StraightVertex x="-100" y="-38"/>
+                    <StraightVertex x="0" y="-38"/>
+                    <StraightVertex x="0" y="38"/>
+                    <StraightVertex x="-100" y="38"/>
+                    <StraightVertex x="-72" y="0"/>
+                </PointsPath>
+                <Fill name="Fill"><SolidColor colorValue="FF4A1593" name="Color"/></Fill>
+                <Stroke thickness="6" join="round" name="Trim"><SolidColor colorValue="FFE0A92E" name="Color"/></Stroke>
+            </Shape>
+            <Shape x="236" y="26" name="Tail Right">
+                <PointsPath isClosed="true" isClockwise="true" name="Path">
+                    <StraightVertex x="0" y="-38"/>
+                    <StraightVertex x="100" y="-38"/>
+                    <StraightVertex x="72" y="0"/>
+                    <StraightVertex x="100" y="38"/>
+                    <StraightVertex x="0" y="38"/>
+                </PointsPath>
+                <Fill name="Fill"><SolidColor colorValue="FF4A1593" name="Color"/></Fill>
+                <Stroke thickness="6" join="round" name="Trim"><SolidColor colorValue="FFE0A92E" name="Color"/></Stroke>
+            </Shape>
+        </Node>
+
+        <!-- Empty star sockets: dark slots the gold stars land in. A missed star leaves its socket empty. -->
+        <Node name="Sockets" id="0:40">
+            <Shape x="196" y="342" rotation="-0.3" name="Socket 1">
+                <Star width="160" height="160" innerRadius="0.5" cornerRadius="11" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="D92A1145" name="Color"/></Fill>
+                <Stroke thickness="6" join="round" name="Rim"><SolidColor colorValue="FF8F6BC9" name="Color"/></Stroke>
+            </Shape>
+            <Shape x="360" y="285" name="Socket 2">
+                <Star width="208" height="208" innerRadius="0.5" cornerRadius="14" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="D92A1145" name="Color"/></Fill>
+                <Stroke thickness="7" join="round" name="Rim"><SolidColor colorValue="FF8F6BC9" name="Color"/></Stroke>
+            </Shape>
+            <Shape x="524" y="342" rotation="0.3" name="Socket 3">
+                <Star width="160" height="160" innerRadius="0.5" cornerRadius="11" name="Path"/>
+                <Fill name="Fill"><SolidColor colorValue="D92A1145" name="Color"/></Fill>
+                <Stroke thickness="6" join="round" name="Rim"><SolidColor colorValue="FF8F6BC9" name="Color"/></Stroke>
+            </Shape>
+        </Node>
+
+        <!-- A soft warm glow behind the stars. -->
+        <Shape x="360" y="320" scaleY="0.75" name="Glow" id="0:31">
+            <Ellipse width="560" height="560" name="Path"/>
+            <Fill name="Fill">
+                <RadialGradient startX="0" startY="0" endX="280" endY="0" name="Warm">
+                    <GradientStop colorValue="B3FFF0B8" position="0"/>
+                    <GradientStop colorValue="00FFD24A" position="1"/>
+                </RadialGradient>
+            </Fill>
+        </Shape>
+
+        <!-- The sunburst: one 16-point star with very thin points reads as rays of light.
+             Its gradient fades to nothing at 306 px, before the nearest artboard edge (310 px above
+             it), because the game draws the artboard inside a rectangle and cuts off whatever pokes out. -->
+        <Node x="360" y="310" name="Rays" id="0:30">
+            <Shape name="Burst Shape">
+                <Star width="640" height="640" points="16" innerRadius="0.12" name="Path"/>
+                <Fill name="Fill">
+                    <RadialGradient startX="0" startY="0" endX="306" endY="0" name="Fade">
+                        <GradientStop colorValue="A6FFE27A" position="0"/>
+                        <GradientStop colorValue="00FFE27A" position="1"/>
+                    </RadialGradient>
+                </Fill>
+            </Shape>
+        </Node>
+
+        <!-- ============ TIMELINES (60 frames = 1 second) ============ -->
+
+        <!-- Hidden: the pose while show is false. Ribbon folded to nothing, everything faded out. -->
+        <LinearAnimation duration="1" name="Hidden" id="0:200">
+            <KeyedObject objectId="0:20">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:40">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:30">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:31">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Reveal: the ribbon springs open (elastic), sockets fade in, light blooms. Plays once. -->
+        <LinearAnimation duration="45" name="Reveal" id="0:201">
+            <KeyedObject objectId="0:20">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.2" frame="0" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.7" period="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="36"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.34" y1="1.56" x2="0.64" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="16"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:40">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="14"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:31">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="24"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:30">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="30"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.5" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="40"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.5" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="40"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Spin: the sunburst turns 1/16 of a circle every 4 seconds. With 16 rays that
+             lands exactly on the starting picture, so the loop has no visible seam. -->
+        <LinearAnimation loopValue="loop" duration="240" name="Spin" id="0:203">
+            <KeyedObject objectId="0:30">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.3926991" frame="240"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Star N Off: the star is not shown (not earned, or show is false). -->
+        <LinearAnimation duration="1" name="Star 1 Off" id="0:210">
+            <KeyedObject objectId="0:51">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation duration="1" name="Star 2 Off" id="0:220">
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:62">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation duration="1" name="Star 3 Off" id="0:230">
+            <KeyedObject objectId="0:53">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:63">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Star N Pop: wait, then SLAM. The star starts 2.2x big and spun back, shrinks fast
+             (ease-in, like falling), squashes flat on impact (wide 1.15, short 0.8), then
+             springs back to 1 (elastic). The sparkles burst outward and fade. "starLanded" fires
+             on the impact frame. Each star waits 18 frames (0.3 s) longer than the one before.
+             Star 1 lands on frame 30, star 2 on frame 48, star 3 on frame 66. -->
+        <LinearAnimation duration="66" name="Star 1 Pop" id="0:211">
+            <KeyedObject objectId="0:51">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="0" frame="21" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="26"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="21" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.15" frame="30" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="56"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="21" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.8" frame="30" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="56"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.5" frame="21" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="-0.3" frame="30"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="1" frame="30" interpolationType="linear"/>
+                    <KeyFrameDouble value="0" frame="58"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.4" frame="30" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.25" frame="58"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.4" frame="30" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.25" frame="58"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="30" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.5" frame="58"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:130">
+                <KeyedProperty property="trigger"><KeyFrameCallback frame="30"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation duration="84" name="Star 2 Pop" id="0:221">
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="0" frame="39" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="44"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="39" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.15" frame="48" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="74"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="39" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.8" frame="48" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="74"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.2" frame="39" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="48"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:62">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="1" frame="48" interpolationType="linear"/>
+                    <KeyFrameDouble value="0" frame="76"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.5" frame="48" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.55" frame="76"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.5" frame="48" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.55" frame="76"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="48" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="-0.5" frame="76"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:130">
+                <KeyedProperty property="trigger"><KeyFrameCallback frame="48"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation duration="102" name="Star 3 Pop" id="0:231">
+            <KeyedObject objectId="0:53">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="0" frame="57" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="62"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="57" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.15" frame="66" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="92"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="2.2" frame="57" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.55" y1="0" x2="1" y2="0.45"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.8" frame="66" interpolationType="elastic">
+                        <ElasticInterpolator easingValue="easeOut" amplitude="0.6" period="0.4"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="92"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="1.5" frame="57" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.3" frame="66"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:63">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                    <KeyFrameDouble value="1" frame="66" interpolationType="linear"/>
+                    <KeyFrameDouble value="0" frame="94"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.4" frame="66" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.25" frame="94"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.4" frame="66" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="1.25" frame="94"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="66" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0.5" frame="94"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:130">
+                <KeyedProperty property="trigger"><KeyFrameCallback frame="66"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <!-- The font, embedded into the .riv. Lilita One, SIL Open Font License (fonts/LilitaOne-OFL.txt). -->
+    <FontAsset file="fonts/LilitaOne-Regular.ttf" name="Lilita One" id="0:120"/>
+
+    <!-- The view model: the file's "public controls". The game reads and writes these by NAME. -->
+    <ViewModel defaultInstanceId="0:110" name="WinScreen" id="0:100">
+        <ViewModelPropertyNumber name="stars" id="0:101"/>
+        <ViewModelPropertyBoolean name="show" id="0:102"/>
+        <ViewModelPropertyString name="title" id="0:103"/>
+        <ViewModelInstance exports="true" name="Default" id="0:110">
+            <ViewModelInstanceNumber propertyValue="3" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceString propertyValue="LEVEL COMPLETE!" viewModelPropertyId="0:103"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

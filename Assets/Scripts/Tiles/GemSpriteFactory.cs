@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace GemKingdom
@@ -13,25 +12,33 @@ namespace GemKingdom
     /// calculate how far it is from the edge of the shape (negative = inside). That makes
     /// smooth, anti-aliased edges and outlines easy.
     ///
-    /// LATER: when you have real artwork, replace GetGemSprite() so it returns your sprites.
+    /// All five gems are packed side by side into ONE texture, a "sprite atlas", and each gem
+    /// sprite is just a rectangle of it. Why? Every board gem then uses the same texture, so
+    /// the GPU can draw the whole board in one batch. It also avoids a Unity 6.7 editor bug:
+    /// sprites that use a SpriteMask and DIFFERENT textures were all drawn with one texture
+    /// (a board of only green gems). With a shared texture there's nothing to mix up.
+    ///
+    /// LATER: when you have real artwork, replace GetGemSprite() so it returns your sprites
+    /// (pack them with a Unity Sprite Atlas asset for the same reasons).
     /// </summary>
     public static class GemSpriteFactory
     {
         const int GemTextureSize = 128;
+        // Empty pixels around each gem in the atlas, so smooth (bilinear) filtering never
+        // blends a neighbour's edge into a gem.
+        const int AtlasPadding = 2;
 
-        static readonly Dictionary<GemType, Sprite> gemSprites = new Dictionary<GemType, Sprite>();
+        static Sprite[] gemSprites; // indexed by (int)GemType
         static Sprite roundedSquare;
         static Sprite shard;
 
-        /// <summary>Returns (and caches) the sprite for a gem type.</summary>
+        /// <summary>Returns the sprite for a gem type (the atlas is built on first use).</summary>
         public static Sprite GetGemSprite(GemType type)
         {
-            if (gemSprites.TryGetValue(type, out Sprite sprite) && sprite != null)
-                return sprite;
-
-            sprite = CreateGemSprite(type);
-            gemSprites[type] = sprite;
-            return sprite;
+            // "== null" is also true if Unity destroyed the texture, e.g. between Play sessions.
+            if (gemSprites == null || gemSprites[0] == null)
+                gemSprites = CreateGemAtlas();
+            return gemSprites[(int)type];
         }
 
         /// <summary>
@@ -79,14 +86,47 @@ namespace GemKingdom
 
         // ------------------------------------------------------------------ gems
 
-        static Sprite CreateGemSprite(GemType type)
+        /// <summary>
+        /// Draws every gem into one wide texture (the atlas) and cuts one sprite out of it per
+        /// gem type:  [ pad | Ruby | pad ][ pad | Sapphire | pad ] ... one cell per gem.
+        /// </summary>
+        static Sprite[] CreateGemAtlas()
         {
             int size = GemTextureSize;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            int cell = size + AtlasPadding * 2;
+            var texture = new Texture2D(cell * GemTypes.Count, cell, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear
             };
+
+            var atlasPixels = new Color[texture.width * texture.height]; // starts fully transparent
+            var sprites = new Sprite[GemTypes.Count];
+
+            for (int i = 0; i < GemTypes.Count; i++)
+            {
+                Color[] gem = DrawGem((GemType)i);
+                int left = i * cell + AtlasPadding;
+
+                // Copy the gem's pixels into its cell of the atlas, row by row.
+                for (int y = 0; y < size; y++)
+                    System.Array.Copy(gem, y * size, atlasPixels, (y + AtlasPadding) * texture.width + left, size);
+
+                // The sprite is just the gem's rectangle of the shared texture. Same pivot
+                // (centre) and pixels-per-unit as before, so a gem is still 1 world unit wide.
+                var rect = new Rect(left, AtlasPadding, size, size);
+                sprites[i] = Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), size);
+            }
+
+            texture.SetPixels(atlasPixels);
+            texture.Apply();
+            return sprites;
+        }
+
+        /// <summary>Draws one gem into a size x size block of pixels.</summary>
+        static Color[] DrawGem(GemType type)
+        {
+            int size = GemTextureSize;
 
             Color baseColor = GemTypes.GetColor(type);
             Color light = Color.Lerp(baseColor, Color.white, 0.35f);
@@ -135,9 +175,7 @@ namespace GemKingdom
                 }
             }
 
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            return pixels;
         }
 
         /// <summary>Distance from point p to the edge of this gem's shape (negative = inside).</summary>

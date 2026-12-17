@@ -5,8 +5,10 @@ namespace GemKingdom
     /// <summary>
     /// Plays sound effects in response to what happens in the game.
     ///
-    /// Like CameraShake, it only LISTENS to events from the BoardManager and GameManager.
-    /// Neither of those scripts knows that sound exists.
+    /// Like CameraShake, it only LISTENS to events from the BoardManager and GameManager,
+    /// plus two from the UI: GoalFlyer.Arrived (a goal gem reached its counter) and
+    /// WinCelebration.StarLanded (a celebration star just landed in its socket).
+    /// None of those scripts knows that sound exists.
     ///
     /// Why several AudioSources ("voices")? One AudioSource can only have one pitch at a
     /// time. A cascade plays chimes at rising pitches that overlap, so we keep a few sources
@@ -32,6 +34,9 @@ namespace GemKingdom
         int nextVoice;
 
         AudioClip swapClip, invalidClip, matchClip, comboClip, winClip, loseClip, shuffleClip, clickClip;
+        AudioClip goalTickClip, starClip, warningClip;
+        float lastTickTime;
+        int tickStreak;
 
         void Awake()
         {
@@ -56,6 +61,9 @@ namespace GemKingdom
             loseClip = SoundSynth.Lose();
             shuffleClip = SoundSynth.Shuffle();
             clickClip = SoundSynth.Click();
+            goalTickClip = SoundSynth.GoalTick();
+            starClip = SoundSynth.Star();
+            warningClip = SoundSynth.Warning();
         }
 
         void OnEnable()
@@ -68,7 +76,12 @@ namespace GemKingdom
                 board.BoardShuffled += OnBoardShuffled;
             }
             if (gameManager != null)
+            {
                 gameManager.StateChanged += OnStateChanged;
+                gameManager.LowMovesReached += OnLowMovesReached;
+            }
+            GoalFlyer.Arrived += OnGoalGemArrived;
+            WinCelebration.StarLanded += OnStarLanded;
             ButtonJuice.Clicked += OnButtonClicked;
         }
 
@@ -84,7 +97,12 @@ namespace GemKingdom
                 board.BoardShuffled -= OnBoardShuffled;
             }
             if (gameManager != null)
+            {
                 gameManager.StateChanged -= OnStateChanged;
+                gameManager.LowMovesReached -= OnLowMovesReached;
+            }
+            GoalFlyer.Arrived -= OnGoalGemArrived;
+            WinCelebration.StarLanded -= OnStarLanded;
             ButtonJuice.Clicked -= OnButtonClicked;
         }
 
@@ -109,6 +127,28 @@ namespace GemKingdom
 
             if (info.ComboLevel > 0)
                 Play(comboClip, volumeScale: 0.8f);
+        }
+
+        void OnLowMovesReached(int movesLeft) => Play(warningClip);
+
+        /// <summary>
+        /// A flying goal gem landed. Gems that land in quick succession climb the pentatonic
+        /// scale, so a stream of gems sounds like a little run of notes, not a machine gun.
+        /// </summary>
+        void OnGoalGemArrived()
+        {
+            tickStreak = Time.unscaledTime - lastTickTime < 0.25f ? tickStreak + 1 : 0;
+            lastTickTime = Time.unscaledTime;
+            int step = Mathf.Min(tickStreak, CascadeSemitones.Length - 1);
+            Play(goalTickClip, Mathf.Pow(2f, CascadeSemitones[step] / 12f), volumeScale: 0.8f);
+        }
+
+        /// <summary>Each star rings higher than the last: 1st = the base note, 2nd = +4, 3rd = +7 semitones (a major chord).</summary>
+        void OnStarLanded(int starNumber)
+        {
+            int[] chord = { 0, 4, 7 };
+            int semitones = chord[Mathf.Clamp(starNumber - 1, 0, chord.Length - 1)];
+            Play(starClip, Mathf.Pow(2f, semitones / 12f));
         }
 
         void OnStateChanged(GameState state)

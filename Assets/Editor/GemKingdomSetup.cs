@@ -86,6 +86,7 @@ namespace GemKingdom.EditorTools
 
             var ui = new GameObject("GameUI").AddComponent<GameUI>();
             var sound = new GameObject("SoundManager").AddComponent<SoundManager>();
+            new GameObject("HitStop").AddComponent<HitStop>(); // finds the board by itself
 
             // Connect the references (the same as dragging objects into Inspector fields).
             SetReference(gameManager, "board", board);

@@ -50,3 +50,6 @@ Thumbs.db
 *.mdb.meta
 sysinfo.txt
 mono_crash.*
+
+# Rive project build output (screenshots, .riv, .rev). The game copy lives in Assets/Resources/Rive.
+/Rive/build/

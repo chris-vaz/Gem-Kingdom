@@ -21,15 +21,15 @@ This file tracks my progress on the [roadmap.sh Game Developer roadmap](https://
 
 | Area | Topics | 📖 | 🛠️ | ✅ |
 |---|:---:|:---:|:---:|:---:|
-| Game Mathematics | 17 | 13 | 0 | 0 |
+| Game Mathematics | 17 | 14 | 0 | 0 |
 | Game Physics | 11 | 6 | 0 | 0 |
 | Collision Detection | 19 | 3 | 0 | 0 |
 | Game Engine & Languages | 9 | 2 | 0 | 0 |
-| Computer Graphics | 35 | 8 | 0 | 0 |
+| Computer Graphics | 35 | 9 | 0 | 0 |
 | Graphics API | 9 | 1 | 0 | 0 |
 | Game AI | 16 | 2 | 0 | 0 |
 | Advanced Rendering | 9 | 0 | 0 | 0 |
-| **Total** | **125** | **35** | **0** | **0** |
+| **Total** | **125** | **37** | **0** | **0** |
 
 ---
 
@@ -65,9 +65,9 @@ Everything in this repo is client-side: the game runs entirely on the player's d
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Curve | 📖 | Easing curves, collected in `Easing.cs`: smoothstep for swaps (`Gem.UpdateSlide`), ease-out-back overshoot for callouts and pop-ups (`Easing.EaseOutBack`, used by `ComboCallout` and `UiPopIn`), ease-out-cubic for fades |
+| Curve | 📖 | Easing curves, collected in `Easing.cs`: smoothstep for swaps (`Gem.UpdateSlide`) and goal flights (`GoalFlyer.Update`), ease-out-back overshoot for callouts and pop-ups (`Easing.EaseOutBack`, used by `ComboCallout`, `UiPopIn`, `MovesWarning`), ease-in-cubic for things leaving (`MovesWarning`), ease-out-cubic for fades and the win score count-up. In Rive: `cubic` and `elastic` interpolators on keyframes (`Rive/win_stars.rml`, see [RIVE.md § 7](docs/RIVE.md#7-timelines-making-things-move)), and the same two curves in C#: `Easing.CubicBezier` (solves the curve with Newton's method) and `Easing.ElasticOut`, used by `KeyframeTrack` |
 | Hermite | 📖 | The swap animation's smoothstep `t*t*(3-2t)` **is** a cubic Hermite curve |
-| Bezier | ⬜ | **Practise:** matched gems fly to the goal counter along a Bezier arc |
+| Bezier | 📖 | Goal gems fly to their counter along a quadratic Bezier arc: `Bezier.Quadratic`, used by `GoalFlyer.Update` with a random sideways "magnet". Rive's `cubic` interpolators are cubic Bezier curves, rebuilt in C# as `Easing.CubicBezier`. **Practise:** [M2 exercises 2–3](docs/milestones/M2-goal-flyin.md) (draw the curve, write `Bezier.Cubic`) |
 | Spline | ⬜ | **Practise:** a path linking level nodes on a kingdom map |
 | Catmull-Rom | ⬜ | **Practise:** make that map path pass smoothly through each level node |
 
@@ -126,8 +126,8 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Rasterization | 📖 | `GemSpriteFactory` rasterizes shapes into pixels itself |
 | Sampling | 📖 | Its anti-aliased edges: alpha fades over one pixel at the shape's edge |
 | Color | 📖 | Gem shading = `Color.Lerp` between dark, base, light and gloss |
-| Texture | 📖 | Gems and the background are `Texture2D` objects created in code. UI panels and buttons are PNG sprites with **9-slice** borders, so corners stay sharp at any size (`Assets/Resources/UI`, `UiKit.AddImage`) |
-| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`). Title screen: logo intro, bob and breathe, spinning light rays, twinkling sparkles (`TitleScreen.Update`). Intro popup goals pop in one after another (`GameUI.RefreshIntroPopup`). **Practise:** keyframe animation in Rive ([docs/RIVE.md](docs/RIVE.md), projects 1–3) |
+| Texture | 📖 | Gems and the background are `Texture2D` objects created in code. All five gems share **one texture, a sprite atlas** (`GemSpriteFactory.CreateGemAtlas`), so the board draws in one batch; it also fixed the all-green board bug ([M2 notes](docs/milestones/M2-goal-flyin.md)). UI panels and buttons are PNG sprites with **9-slice** borders, so corners stay sharp at any size (`Assets/Resources/UI`, `UiKit.AddImage`) |
+| Computer Animation | 📖 | Squash and stretch on falls and landings, shard bursts, bouncy combo callouts, screen shake (`Gem.cs`, `GemShard.cs`, `ComboCallout.cs`, `CameraShake.cs`). Title screen: logo intro, bob and breathe, spinning light rays, twinkling sparkles (`TitleScreen.Update`). Intro popup goals pop in one after another (`GameUI.RefreshIntroPopup`). Milestone 2: goal gems lift then fly (`GoalFlyer`), "+80" popups (`FloatingScore`), the warning ribbon and heartbeat (`MovesWarning`, `GameUI.Update`), hit-stop timing (`HitStop`). The win celebration, **designed in Rive** (`Rive/win_stars.rml`, [RIVE.md § 7](docs/RIVE.md#7-timelines-making-things-move)) and **played by keyframe tracks in C#** (`KeyframeTrack.Evaluate`, `WinCelebration.BuildTimelines` / `ApplyPose`): keyframes, squash on impact, elastic settle, staggered stars, a seamless spinning loop. **Practise:** the Rive Editor exercises in [RIVE.md § 11](docs/RIVE.md#11-exercises-in-the-rive-editor), and [M2 exercises 8–9](docs/milestones/M2-goal-flyin.md) (re-time the stars in C#, write your own keyframe track) |
 | Visual Perception | 📖 | Every gem has a different shape **and** colour (colour-blind friendly) |
 | Shader | ⬜ | **Practise:** move the SDF gem drawing into a Shader Graph / HLSL shader |
 | Graphics Pipeline | ⬜ | Learn how URP's 2D Renderer draws a frame (Frame Debugger window) |
@@ -147,14 +147,14 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 | Light Source | 📖 | Global Light 2D in the scene |
 | Point, Spot, Directional | ⬜ | **Practise:** a point `Light2D` glow under booster gems |
 | Shadow Map / 2D shadows | ⬜ | **Practise:** `ShadowCaster2D` on castle props |
-| Stencil Shadow | ⬜ | Stencil buffers: see Sprite Mask below |
+| Stencil Shadow | ⬜ | The **stencil buffer** is now used for the board's `SpriteMask` (see Clipping below). Stencil *shadows* use the same buffer for 3D shadow volumes: a side quest |
 | Cube, Cascaded, Infinite, 2D shadow types | 🧪 | 3D topics |
 
 ### Visibility & Occlusion
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| Clipping | ⬜ | **Practise:** a `SpriteMask` so new gems appear from the board's top edge instead of floating above it |
+| Clipping | 📖 | A `SpriteMask` writes the board's shape into the stencil buffer, and gems are drawn only inside it, so new gems slide in from the board's top edge (`BoardManager.CreateGemMask`, `Gem.Init` → `maskInteraction`). **Practise:** M2 exercise 4 (`VisibleOutsideMask`) |
 | Culling | ⬜ | Unity culls off-screen sprites automatically; find out how |
 | Frustum | ⬜ | The camera's visible box, which matters with an orthographic camera too |
 | Occluder, Fog, Polygon, Polyhedron | 🧪 | 3D topics |
@@ -177,7 +177,7 @@ The board uses "fake" grid physics. Make it more physical to learn these topics.
 
 | Topic | Status | In Gem Kingdom |
 |---|:---:|---|
-| State Machine | 📖 | `GameManager.GameState` (Menu / LevelIntro / Playing / Won / Lost) is a finite-state machine, with a diagram in the `GameManager` header comment. `LevelIntro` blocks input while the intro popup is up; `Lost → Playing` is the +5 moves second chance (`ContinueWithExtraMoves`). **Practise:** turn the board's swap → resolve → refill flow into explicit states; build a Rive state machine (RIVE.md project 2) |
+| State Machine | 📖 | `GameManager.GameState` (Menu / LevelIntro / Playing / Won / Lost) is a finite-state machine, with a diagram in the `GameManager` header comment. `LevelIntro` blocks input while the intro popup is up; `Lost → Playing` is the +5 moves second chance (`ContinueWithExtraMoves`). The Rive celebration design has its own state machine with 5 layers running side by side (its C# copy boils it down to `WinCelebration.Play` / `Stop` plus "is this star earned?"), and taught the trigger-vs-boolean lesson ([RIVE.md § 6](docs/RIVE.md#6-the-state-machine-the-brain)). **Practise:** turn the board's swap → resolve → refill flow into explicit states (Milestone 3); Rive exercise 7 (a new layer) |
 | Decision Tree | ⬜ | **Practise:** a smarter hint that prefers moves that help the level goals ([v0.2.2 exercise 6](docs/milestones/v0.2.2-endless-levels.md)) |
 | Behavior Tree | 🧪 | Fits enemies or NPCs better; maybe kingdom villagers later |
 | Fuzzy Logic | ⬜ | **Practise:** a "fairness" helper that quietly adjusts gem spawns when a player is stuck |
@@ -216,7 +216,8 @@ Topics that Gem Kingdom teaches but roadmap.sh doesn't list. They aren't counted
 | Difficulty curves & pacing | 📖 | The 10-level sawtooth in `LevelGenerator.DifficultyFor`, with breather levels after hard ones |
 | Simulation-based balancing | 📖 | `LevelLab.SweepLevels`: 20,000 bot games tune the `Tightness` numbers to target win rates |
 | Retention design | 📖 | Intro popup, second chance, honest near-miss text, win streak ([docs/BIG-PICTURE.md](docs/BIG-PICTURE.md)) |
-| Rive animation | ⬜ | **Practise:** [docs/RIVE.md](docs/RIVE.md) projects 1–3, then the Milestone 2 level-complete celebration |
+| Rive animation | 📖 | The level-complete celebration: artboard, shapes and gradients, timelines, a 5-layer state machine, a view model (`stars`, `title`, `show`), data-bound text and a `starLanded` event. The game plays its own C# copy (`WinCelebration`), so no Rive splash ships; how the copy maps onto Rive is in [RIVE.md § 10](docs/RIVE.md#10-from-rive-to-unity-how-the-copy-works). **Practise:** RIVE.md § 11 exercises |
+| Game feel: hit-stop and time scale | 📖 | `HitStop`: one owner of `Time.timeScale`, freezes measured in real time, UI on unscaled time (from the game-feel skill) |
 
 ## 10. Server Side ⬜
 
@@ -232,7 +233,7 @@ Topics are learned by building the milestones in [ROADMAP.md](ROADMAP.md). Each 
 |---|---|
 | 1. Gem Juice | Force, Acceleration, Restitution, Angular Velocity, Quaternion, Euler Angle |
 | *v0.2.2 Endless Levels* | State Machine, Board Game, procedural generation, determinism, difficulty curves |
-| 2. Goal Fly-in & Board Polish | Bezier, Curve, Clipping, Stencil |
+| 2. Goal Fly-in & Board Polish | Bezier, Curve, Clipping, Stencil, Computer Animation (Rive), State Machine (Rive) |
 | 3. Boosters | Intersection, Bounding Volume, State Machine |
 | 4. Levels, Stars & Obstacles | Unity ScriptableObjects, Spatial Partitioning |
 | 5. Play Anywhere | WebGL, OpenGL ES / Vulkan, Graphics Pipeline |
@@ -249,6 +250,9 @@ Newest first. Add a line whenever you learn something.
 
 | Date | What I learned / built | Roadmap topics |
 |---|---|---|
+| 2026-12-17 | **Rive design → our own C# animation.** The free Rive plan shows a "RIVE" splash in published files, so the win celebration is now played by our code instead of Rive's runtime: same shapes (painted with SDFs), same keyframes and curves (`KeyframeTrack`, `Easing.CubicBezier`, `Easing.ElasticOut`), same star timing (frames 30, 48, 66). Learned what a timeline really is: keyframes + a curve between each pair ([RIVE.md § 9–10](docs/RIVE.md#9-the-free-plan-splash-and-why-the-game-plays-its-own-copy)) | Computer Animation, Curve, Bezier, State Machine, *extra:* Rive |
+| 2026-12-17 | **Found a bug: an all-green board in the editor.** The game data was right (logged in Play mode) but the Unity 6.7 editor drew every masked gem with one texture. Fixed by packing all gems into one sprite atlas; learned to ask "is the data wrong, or only the picture?" ([notes](docs/milestones/M2-goal-flyin.md#-the-all-green-board-a-bug-you-found)) | Texture, Clipping |
+| 2026-12-17 | **Milestone 2: Goal Fly-in & Board Polish (v0.3), and Gem Kingdom's first Rive animation.** Claude built it and I study it. Goal gems fly on a Bezier arc into their counters (which tick as each gem lands), "+80" score popups, a sprite mask so new gems slide in from the board edge (stencil clipping), "Only 3 moves left!" plus a heartbeat, hit-stop on huge combos, and a Rive level-complete celebration (sunburst, ribbon, 1–3 stars, `starLanded` event → star sounds) with a score count-up. Rive basics to study: artboards, timelines, interpolation, state machine layers, view models, events, and why a boolean beats a trigger for replays ([notes](docs/milestones/M2-goal-flyin.md), [Rive walkthrough](docs/RIVE.md)) | Bezier, Curve, Clipping, Stencil, Computer Animation, State Machine, *extra:* Rive, hit-stop |
 | 2026-12-16 | **Endless Levels (v0.2.2).** Seeded level generator with Easy/Medium/Hard/Super Hard on a sawtooth curve, a greedy bot + Level Lab that measured and tuned difficulty (first guess: Easy levels won 12% of the time!), level intro popup, +5 moves second chance, win streak, saved progress. Added 5 game-dev agent skills. Started learning Rive ([notes](docs/milestones/v0.2.2-endless-levels.md), [big picture](docs/BIG-PICTURE.md), [Rive guide](docs/RIVE.md)) | State Machine, Board Game, MCTS (groundwork), *extra:* procedural generation, determinism, difficulty curves, simulation |
 | 2026-12-15 | **Design upgrade (v0.2.1).** Title screen with the logo, a 9-sliced UI skin, springy buttons, pop-in end screen, sound toggle that is remembered ([guide](docs/GUIDE.md)) | Parallax, Force (springs), Curve, Texture, Computer Animation, State Machine |
 | 2026-12-15 | **Milestone 1: Gem Juice.** Real gravity and bounce, shattering shards, screen shake, combo callouts, generated sounds, 4/5-line bonus ([notes](docs/milestones/M1-gem-juice.md)) | Force, Acceleration, Linear Velocity, Restitution, Dynamics, Angular Velocity, Quaternion, Euler Angle, Orientation, Computer Animation, Curve |

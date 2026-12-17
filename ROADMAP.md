@@ -71,22 +71,28 @@ Every feature should strengthen at least one of these:
 
 ---
 
-## ⬜ Milestone 2: Goal Fly-in & Board Polish (v0.3)
+## ✅ Milestone 2: Goal Fly-in & Board Polish (v0.3) - **Done**
 
 > 🎮 **Why it's fun:** Watching gems fly into the goal counter makes progress feel real, and "only 2 left!" creates near-miss tension.
 
-- [ ] Matched goal gems fly along a curved arc into the goal counter
-- [ ] The goal counter pulses and ticks down as each gem arrives
-- [ ] Floating score popups where matches happen
-- [ ] Sprite mask, so new gems slide in from the board's top edge instead of appearing above it
-- [ ] "Last moves!" warning when 3 moves are left
+- [x] Matched goal gems fly along a curved arc into the goal counter (`GoalFlyer`, `Bezier`)
+- [x] The goal counter pulses and ticks down as each gem arrives (shows remaining + in flight)
+- [x] Floating score popups where matches happen (`FloatingScore`)
+- [x] Sprite mask, so new gems slide in from the board's top edge instead of appearing above it (`BoardManager.CreateGemMask`)
+- [x] "Last moves!" warning when 3 moves are left, plus a heartbeat on the moves counter (`MovesWarning`)
 - [x] Level intro banner showing the goals before play starts *(done early, in v0.2.2)*
-- [ ] Level-complete celebration: stars burst in one by one, reward count-up. **Your first Rive animation** (see [docs/RIVE.md](docs/RIVE.md), project 3)
-- [ ] Tiny hit-stop (≈0.05 s freeze) on "Amazing!" and "Spectacular!" combos (game-feel skill)
+- [x] Level-complete celebration: stars burst in one by one, reward count-up. **The first Rive design**, played by our own C# copy so there is no Rive splash (`Rive/win_stars.rml` → `WinCelebration`, `KeyframeTrack`; walkthrough in [docs/RIVE.md](docs/RIVE.md))
+- [x] Tiny hit-stop (≈0.05 s freeze) on "Amazing!" and "Spectacular!" combos (`HitStop`, game-feel skill)
 
-🎓 **Roadmap topics:** Bezier, Curve, Clipping, Stencil, Computer Animation (Rive)
+🎓 **Roadmap topics:** Bezier, Curve, Clipping, Stencil, Computer Animation (Rive design, keyframe tracks), State Machine (Rive)
 
-🏁 **Done when:** you always know how close you are to winning just by glancing at the screen.
+🏁 **Done when:** you always know how close you are to winning just by glancing at the screen. *(Your call: play a few levels and say whether it passes.)*
+
+⚠️ **Notes for later:**
+- The star rule is provisional (moves left: 25% = 3 stars, 10% = 2, otherwise 1; a second chance caps it at 1). Milestone 4 replaces it with bot-measured score targets.
+- The celebration first played a published Rive file, which shows Rive's free-plan splash. It now plays our own C# copy of the design instead, so there is no splash and no paid plan is needed (requirement 8).
+
+📝 **What changed and why:** [docs/milestones/M2-goal-flyin.md](docs/milestones/M2-goal-flyin.md) · **Rive from zero:** [docs/RIVE.md](docs/RIVE.md)
 
 ---
 
@@ -113,7 +119,7 @@ Every feature should strengthen at least one of these:
 > 🎮 **Why it's fun:** New challenges keep the game fresh, and stars give good players a reason to replay.
 
 - [ ] Generator settings (tightness, difficulty pattern, obstacle rules) stored in a ScriptableObject, so they can be tuned in the Inspector *(was: one asset per level, which generated levels made unnecessary)*
-- [ ] 1–3 star rating per level, based on score
+- [ ] 1–3 star rating per level, based on score *(a simple moves-left rule and the star celebration arrived in M2; this replaces the rule)*
 - [ ] Obstacles: 🧊 **Ice** (match on top to break it), 🪨 **Stone** (break it with adjacent matches), ⛓️ **Chains** (locked gem), placed by the generator and measured by the bot
 - [ ] Non-rectangular board shapes (holes in the grid)
 - [ ] New goal types: break all ice, collect specific gems, reach a score
@@ -214,10 +220,10 @@ Every feature should strengthen at least one of these:
 > 🎮 **Why it's fun:** the last 10% that separates a good prototype from a game in the store: a smooth first five minutes, settings, haptics, music, and animation everywhere it matters.
 
 - [ ] First-time experience: a hands-on tutorial in the first 3 levels ("swap these two gems")
-- [ ] Settings screen: sound, music, vibration, **reduce screen shake** (accessibility, from the game-feel skill)
+- [ ] Settings screen: sound, music, vibration, **reduce screen shake** and **reduce flashing / hit-stop** (accessibility, from the game-feel skill)
 - [ ] Haptics on phones for matches and boosters
 - [ ] Music that gets more intense in the last 5 moves
-- [ ] Rive polish: animated title logo, a reacting mascot, animated booster icons and badges
+- [ ] Rive polish: animated title logo, a reacting mascot, animated booster icons and badges (designed in Rive, played by our own code like the win celebration)
 - [ ] Analytics: where do players quit? (plus a privacy policy)
 - [ ] Decide the business model (one-time purchase, optional rewarded ads, cosmetics) following the "engaging, not manipulative" rules in [docs/BIG-PICTURE.md](docs/BIG-PICTURE.md#3-engaging-vs-manipulative-where-the-line-is)
 - [ ] Store page: icon, screenshots, a short video of a big cascade
@@ -235,11 +241,13 @@ Every feature should strengthen at least one of these:
 | # | Requirement | Linked milestone | Status |
 |---|---|---|:---:|
 | 1 | **Endless levels**, auto-generated in easy, medium and hard, like big match-3 games (no file per level) | v0.2.2, M4, M9 | ✅ v0.2.2 |
-| 2 | **More fluid animation and playability**, using **Rive** for designed animations | M2, M6, M10 | ⬜ |
-| 3 | **More "addictive" session flow**: popups that set goals, celebrate and offer second chances (engaging, not manipulative) | v0.2.2, M2, M8, M10 | 🟡 started |
+| 2 | **More fluid animation and playability**, using **Rive** for designed animations | M2, M6, M10 | 🟡 M2: goal fly-in, hit-stop, first Rive design (win celebration) |
+| 3 | **More "addictive" session flow**: popups that set goals, celebrate and offer second chances (engaging, not manipulative) | v0.2.2, M2, M8, M10 | 🟡 intro, second chance, streak, star celebration |
 | 4 | **Commercial-quality UI/UX**, good enough to sell | M5, M6, M10 | ⬜ |
-| 5 | **Use the game-dev agent skills** ([awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)) wherever they help | all | 🟡 5 skills installed |
-| 6 | **Beginner-friendly explanations** of every change, including Rive (owner is new to game dev and to Rive) | all | 🟡 ongoing |
+| 5 | **Use the game-dev agent skills** ([awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)) wherever they help | all | 🟡 5 installed; game-feel used for M2 hit-stop |
+| 6 | **Beginner-friendly explanations** of every change, including Rive (owner is new to game dev and to Rive) | all | 🟡 ongoing ([RIVE.md](docs/RIVE.md) walkthrough) |
+| 7 | **Use Rive effectively across the game** (celebrations, then more animation around the whole game) for a **commercial look on par with top match-3 games**, in Gem Kingdom's own style (no copying another game's art) | M2, M6, M7, M10 | 🟡 M2: win celebration |
+| 8 | **No paid Rive plan and no Rive branding in the game**: design animations in Rive, then play them with our own code (no Rive runtime or `.riv` files shipped) | M2, M6, M10 | 🟡 M2: win celebration ported to C# (`WinCelebration`) |
 
 ---
 

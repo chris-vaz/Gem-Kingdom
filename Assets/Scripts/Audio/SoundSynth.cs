@@ -106,6 +106,39 @@ namespace GemKingdom
             return ToClip("Click", buffer);
         }
 
+        /// <summary>A tiny bright "plink" when a flying goal gem lands in its counter.</summary>
+        public static AudioClip GoalTick()
+        {
+            float[] buffer = NewBuffer(0.12f);
+            AddTone(buffer, 0f, 0.11f, G5 * 2f, G5 * 2f, Wave.Sine, 0.22f, sharpness: 3f);
+            AddTone(buffer, 0f, 0.05f, G5 * 4f, G5 * 4f, Wave.Sine, 0.06f, sharpness: 4f);
+            return ToClip("GoalTick", buffer);
+        }
+
+        /// <summary>
+        /// A shiny "ting" when a star slams into its socket. SoundManager raises the pitch for
+        /// each star (1st, 2nd, 3rd), so the three stars sound like a rising little tune.
+        /// </summary>
+        public static AudioClip Star()
+        {
+            float[] buffer = NewBuffer(0.7f);
+            AddTone(buffer, 0f, 0.02f, 0f, 0f, Wave.Noise, 0.12f);                       // the "thud" of landing
+            AddTone(buffer, 0f, 0.18f, C5 * 0.5f, C5 * 0.45f, Wave.Sine, 0.30f, sharpness: 2f); // low body
+            AddTone(buffer, 0.01f, 0.65f, C6, C6, Wave.Sine, 0.24f, sharpness: 2.2f);     // the bell
+            AddTone(buffer, 0.01f, 0.40f, C6 * 2f, C6 * 2f, Wave.Sine, 0.08f, sharpness: 3f);
+            AddTone(buffer, 0.01f, 0.25f, C6 * 3f, C6 * 3f, Wave.Sine, 0.04f, sharpness: 3f);
+            return ToClip("Star", buffer);
+        }
+
+        /// <summary>Two quick, slightly anxious notes for "Only 3 moves left!".</summary>
+        public static AudioClip Warning()
+        {
+            float[] buffer = NewBuffer(0.36f);
+            AddTone(buffer, 0f, 0.13f, G5, G5, Wave.Triangle, 0.30f, sharpness: 1.2f);
+            AddTone(buffer, 0.16f, 0.18f, E5, E5, Wave.Triangle, 0.30f, sharpness: 1.2f);
+            return ToClip("Warning", buffer);
+        }
+
         /// <summary>A soft "whoosh" (filtered noise) when the board reshuffles.</summary>
         public static AudioClip Shuffle()
         {

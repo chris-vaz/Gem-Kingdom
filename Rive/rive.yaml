@@ -1,0 +1,24 @@
+# Gem Kingdom's Rive DESIGN project. The game does not load these files: it plays its own C#
+# copy of the design (Assets/Scripts/UI/WinCelebration.cs), so no Rive splash ships with it.
+# Every .rml file in this folder is one part of a single Rive file.
+# Build:   rive . --verify          (check it compiles)
+#          rive inspect . --summary (check the wiring)
+#          printf 'data stars=3\ndata show=true\nadvance 120\nscreenshot build/shot.png\nquit\n' | rive . --commands
+#                                   (play it for 120 frames = 2 s, then save a picture)
+# Open in the Rive Editor: rive . --publish --rev=build/gem-kingdom-fx.rev
+#                                   (needs `rive login`; writes a .riv and
+#                                    a .rev you can import into the Rive Editor)
+# Changed the design? Copy the new numbers into WinCelebration.cs / CelebrationArt.cs.
+# The full walkthrough of this folder is docs/RIVE.md.
+name: gem-kingdom-fx
+main: WinStars
+
+artboard:
+  background: "#3A1A66"      # preview backdrop only (the game's purple); not part of the file
+
+output:
+  dir: build
+
+logs:
+  file: build/rive.log
+  problems: build/problems.log

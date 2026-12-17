@@ -40,6 +40,10 @@ namespace GemKingdom
         [Tooltip("How many second chances each attempt at a level gets.")]
         [SerializeField] int continuesPerLevel = 1;
 
+        [Header("Tension")]
+        [Tooltip("When this many moves are left, the game warns the player (banner + sound).")]
+        [SerializeField] int lowMovesWarning = 3;
+
         [Header("Testing")]
         [Tooltip("Above 0: PLAY starts this level instead of the saved one. Leave at 0 for normal play.")]
         [SerializeField] int debugStartLevel;
@@ -53,6 +57,16 @@ namespace GemKingdom
         /// <summary>Raised whenever State changes (Menu, LevelIntro, Playing, Won, Lost).</summary>
         public event Action<GameState> StateChanged;
 
+        /// <summary>
+        /// A gem that still counted towards a goal was just collected, at this world position.
+        /// The UI flies a copy of it into the goal counter. (Gems collected after a goal is
+        /// already complete don't fire this, so they don't fly anywhere.)
+        /// </summary>
+        public event Action<GemType, Vector3> GoalGemCollected;
+
+        /// <summary>Moves just dropped to the warning level ("Only 3 moves left!").</summary>
+        public event Action<int> LowMovesReached;
+
         public GameState State { get; private set; }
         public LevelConfig CurrentLevel { get; private set; }
         public int CurrentLevelNumber => CurrentLevel.levelNumber;
@@ -61,9 +75,13 @@ namespace GemKingdom
         public int MoveBonus { get; private set; }
         public bool IsPlaying => State == GameState.Playing;
 
+        /// <summary>Stars for the last win, 1 to 3 (shown by the Level Complete celebration).</summary>
+        public int StarsEarned { get; private set; }
+
         /// <summary>True while the "out of moves" popup may offer extra moves.</summary>
         public bool CanContinue => State == GameState.Lost && continuesUsed < continuesPerLevel;
         public int ExtraMovesOnContinue => extraMovesOnContinue;
+        public int LowMovesWarning => lowMovesWarning;
 
         /// <summary>The level PLAY will start: the saved one (or the testing override).</summary>
         int SavedLevel => debugStartLevel > 0 ? debugStartLevel : PlayerProgress.Level;
@@ -105,6 +123,7 @@ namespace GemKingdom
             MovesLeft = CurrentLevel.moves;
             Score = 0;
             MoveBonus = 0;
+            StarsEarned = 0;
             continuesUsed = 0;
             collected.Clear();
 
@@ -159,6 +178,10 @@ namespace GemKingdom
         {
             MovesLeft = Mathf.Max(0, MovesLeft - 1);
             Changed?.Invoke();
+
+            // Tension: tell the player when the end is near, once, at exactly the warning level.
+            if (MovesLeft == lowMovesWarning)
+                LowMovesReached?.Invoke(MovesLeft);
         }
 
         public void AddScore(int points)
@@ -167,10 +190,24 @@ namespace GemKingdom
             Changed?.Invoke();
         }
 
-        public void CollectGem(GemType type)
+        public void CollectGem(GemType type, Vector3 worldPosition)
         {
+            bool countsTowardGoal = IsStillNeeded(type);
             collected[type] = GetCollected(type) + 1;
+
+            // Announce it BEFORE Changed, so the UI can mark the gem as "in flight" before it
+            // redraws the goal counter. (The counter only ticks down when the gem arrives.)
+            if (countsTowardGoal)
+                GoalGemCollected?.Invoke(type, worldPosition);
             Changed?.Invoke();
+        }
+
+        bool IsStillNeeded(GemType type)
+        {
+            foreach (GemObjective objective in CurrentLevel.objectives)
+                if (objective.gemType == type && GetRemaining(objective) > 0)
+                    return true;
+            return false;
         }
 
         /// <summary>Called when all falling and matching has finished after a move.</summary>
@@ -184,6 +221,7 @@ namespace GemKingdom
                 // Reward unused moves, like most match-3 games do.
                 MoveBonus = MovesLeft * bonusPointsPerMoveLeft;
                 Score += MoveBonus;
+                StarsEarned = StarsFor(MovesLeft, CurrentLevel.moves, continuesUsed);
                 PlayerProgress.RecordWin(CurrentLevelNumber);
                 Changed?.Invoke();
                 SetState(GameState.Won);
@@ -193,6 +231,19 @@ namespace GemKingdom
                 Changed?.Invoke();
                 SetState(GameState.Lost);
             }
+        }
+
+        /// <summary>
+        /// A simple first star rule (Milestone 4 replaces it with score targets measured by the
+        /// level bot): finishing with a quarter of your moves left is 3 stars, a tenth is 2,
+        /// otherwise 1. Needing the +5 moves second chance always gives 1 star.
+        /// </summary>
+        static int StarsFor(int movesLeft, int levelMoves, int continuesUsed)
+        {
+            if (continuesUsed > 0 || levelMoves <= 0)
+                return 1;
+            float share = movesLeft / (float)levelMoves;
+            return share >= 0.25f ? 3 : share >= 0.1f ? 2 : 1;
         }
 
         // ---------------------------------------------------------------- objectives

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GemKingdom
 {
     /// <summary>
-    /// Makes sure the "game feel" systems (sound and screen shake) exist when the game starts,
+    /// Makes sure the "game feel" systems (sound, hit-stop and screen shake) exist when the game starts,
     /// even in a scene that was saved before they were added.
     ///
     /// [RuntimeInitializeOnLoadMethod] tells Unity to call this method automatically after
@@ -25,6 +25,9 @@ namespace GemKingdom
                 new GameObject("SoundManager").AddComponent<SoundManager>();
 
             Camera camera = Camera.main;
+            if (Object.FindAnyObjectByType<HitStop>() == null)
+                new GameObject("HitStop").AddComponent<HitStop>();
+
             if (camera != null && camera.GetComponent<CameraShake>() == null)
                 camera.gameObject.AddComponent<CameraShake>();
         }
